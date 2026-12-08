@@ -1,0 +1,53 @@
+# ===========================================
+# 测试环境配置 (Test)
+# ===========================================
+
+# 应用配置
+app:
+
+server:
+  port: 8081
+
+spring:
+  # 测试环境关闭热更新
+  devtools:
+    restart:
+      enabled: false
+    livereload:
+      enabled: false
+
+  # 测试库：独立文件，避免污染开发库（target 下，mvn clean 可清理）
+  datasource:
+    dynamic:
+      primary: master
+      strict: false
+      ttl: true
+      datasource:
+        master:
+          url: jdbc:sqlite:./target/test-data/thinkkit-test.db?journal_mode=WAL&busy_timeout=15000
+          driver-class-name: org.sqlite.JDBC
+          hikari:
+            maximum-pool-size: 2
+            minimum-idle: 1
+
+mybatis-plus:
+  configuration:
+    # 测试环境开启 SQL 日志，便于排查问题
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+jwt:
+  # 测试环境密钥（应通过环境变量注入）
+  secret: ${JWT_SECRET:test-jwt-secret-key-must-be-changed}
+  expiration: 43200000  # 12小时
+
+logging:
+  level:
+    com.thinkkit: info
+    org.springframework.security: info
+    org.springframework.web: info
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/thinkkit-test.log
+    max-size: 100MB
+    max-history: 7

@@ -1,0 +1,98 @@
+.custom-tabbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  height: 100rpx;
+  background-color: #ffffff;
+  box-shadow: 0 -2rpx 20rpx rgba(0, 0, 0, 0.05);
+  z-index: 999;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10rpx 0;
+  transition: all 0.2s ease;
+}
+
+.tabbar-item:active {
+  opacity: 0.7;
+}
+
+.tabbar-icon {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4rpx;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tabbar-item.active .tabbar-icon {
+  transform: scale(1.15);
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.15);
+}
+
+.icon-image {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.icon-text-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+}
+
+.icon-text-line {
+  font-size: 20rpx;
+  color: #ffffff;
+  font-weight: 600;
+  text-align: center;
+}
+
+.avatar-text {
+  font-size: 24rpx;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.tabbar-label {
+  font-size: 20rpx;
+  color: #999999;
+  margin-top: 4rpx;
+  transition: all 0.2s ease;
+}
+
+.tabbar-item.active .tabbar-label {
+  color: #333333;
+  font-weight: 600;
+}
+
+/* 去登录入口样式 */
+.login-entry-icon {
+  background-color: #00B894 !important;
+}
+
+.login-arrow {
+  font-size: 32rpx;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.login-entry-label {
+  color: #00B894 !important;
+  font-weight: 600;
+}

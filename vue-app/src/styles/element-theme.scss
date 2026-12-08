@@ -1,0 +1,33 @@
+// ============================================================
+// Element Plus 主题色覆盖 + 应用 CSS 变量输出
+// 注意：本文件必须在 element-plus/dist/index.css 之后导入才能生效。
+//       值统一定义在 ./tokens.scss（单一来源）。
+// ============================================================
+@use './tokens' as tokens;
+
+:root {
+  // Element Plus 主题主色
+  --el-color-primary: #{tokens.$app-color-primary};
+  --el-color-primary-light-3: #{tokens.$app-color-primary-light-3};
+  --el-color-primary-light-5: #{tokens.$app-color-primary-light-5};
+  --el-color-primary-light-7: #{tokens.$app-color-primary-light-7};
+  --el-color-primary-light-8: #{tokens.$app-color-primary-light-8};
+  --el-color-primary-light-9: #{tokens.$app-color-primary-light-9};
+  --el-color-primary-dark-2: #{tokens.$app-color-primary-dark-2};
+
+  // 应用令牌（业务代码使用 var(--app-*)）
+  --app-color-primary: #{tokens.$app-color-primary};
+  --app-color-accent: #{tokens.$app-color-accent};
+  --app-color-primary-hover: #{tokens.$app-color-primary-hover};
+  --app-brand-gradient: #{tokens.$app-brand-gradient};
+  --app-brand-gradient-hover: #{tokens.$app-brand-gradient-hover};
+  --app-gradient-success: #{tokens.$app-gradient-success};
+  --app-schedule-deep: #{tokens.$app-schedule-deep};
+  --app-schedule-mid: #{tokens.$app-schedule-mid};
+  --app-bg-main: #{tokens.$app-bg-main};
+  --app-bg-soft: #{tokens.$app-bg-soft};
+  --app-text-strong: #{tokens.$app-text-strong};
+  --app-border-muted: #{tokens.$app-border-muted};
+  --app-menu-border: #{tokens.$app-menu-border};
+  --app-menu-text: #{tokens.$app-menu-text};
+}

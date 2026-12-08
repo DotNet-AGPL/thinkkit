@@ -1,0 +1,46 @@
+// ============================================================
+// 设计令牌（SCSS 变量）—— 颜色单一来源
+// 说明：业务代码请使用 var(--app-*) / var(--el-*)，禁止 hex 字面量。
+//       本文件仅定义变量，不产出 CSS；CSS 变量在 element-theme.scss 输出。
+// ============================================================
+
+@use 'sass:color';
+
+// 品牌：主色 + 强调色（渐变端点）—— 蓝紫
+$app-color-primary: #6C5CE7;
+$app-color-accent: #8E7CFF;
+
+// 由主色派生 EP 色阶（与 Element Plus 规则一致：与白/黑按比例混合）
+$app-color-primary-light-3: color.mix(white, $app-color-primary, 30%);
+$app-color-primary-light-5: color.mix(white, $app-color-primary, 50%);
+$app-color-primary-light-7: color.mix(white, $app-color-primary, 70%);
+$app-color-primary-light-8: color.mix(white, $app-color-primary, 80%);
+$app-color-primary-light-9: color.mix(white, $app-color-primary, 90%);
+$app-color-primary-dark-2: color.mix(black, $app-color-primary, 20%);
+$app-color-primary-hover: $app-color-primary-light-3;
+// 品牌渐变（由 主色 + 强调色 派生）
+$app-brand-gradient: linear-gradient(135deg, $app-color-primary 0%, $app-color-accent 100%);
+$app-brand-gradient-hover: linear-gradient(
+  135deg,
+  color.mix(black, $app-color-primary, 20%) 0%,
+  color.mix(black, $app-color-accent, 20%) 100%
+);
+$app-gradient-success: linear-gradient(135deg, #67C23A 0%, #95d475 100%);
+
+// 日程 accent（由主色派生）
+$app-schedule-deep: $app-color-primary-dark-2;
+$app-schedule-mid: $app-color-primary;
+
+// 中性 / 背景
+$app-bg-main: #f0f2f5;
+$app-bg-soft: #f8fafc;
+$app-text-strong: #1f2329;
+$app-border-muted: #e5e7eb;
+
+// 侧栏菜单
+$app-menu-bg: #FFFFFF;
+$app-menu-hover: color.mix($app-color-primary, white, 6%);
+$app-menu-border: #E9EDF5;
+$app-menu-text: #5A6472;
+$app-menu-active-bg: color.mix($app-color-primary, white, 10%);
+$app-menu-input-bg: #F5F7FA;

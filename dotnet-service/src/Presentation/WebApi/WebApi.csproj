@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <Sdk Name="PublishWithSatoriGC" Version="11.0.0-satori.42242472725.2" />
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.0.0</Version>
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <!-- 容器内固定本地时区（Linux 生效；Windows/macOS 无操作） -->
+    <TzDataRuntimeAutoInitTimeZone>Asia/Shanghai</TzDataRuntimeAutoInitTimeZone>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mediator.SourceGenerator" Version="3.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.ResourceMonitoring" Version="11.0.1" />
+    <PackageReference Include="PolyType" Version="1.4.1" />
+    <!-- 自带 ICU4C（app-local，覆盖各 RID），解除对宿主安装 ICU 的依赖；包在未显式设置时设 InvariantGlobalization=false 并注入 AppLocalIcu -->
+    <PackageReference Include="Icu4C.Runtime" Version="79.1.1" />
+    <!-- 精简容器自带 IANA 时区数据，并在启动前把 TZ 固定为 Asia/Shanghai -->
+    <PackageReference Include="TzData.Runtime.Linux.AutoInit" Version="1.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Application\Application.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Shared\Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Properties\DataProtectionKeys\key-dataProtection.xml">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Update="appsettings.Development.json">
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </Content>
+
+    <!-- 本地私密配置（不入库）：构建时复制到输出目录，但**永不**进入发布产物（生产靠环境变量） -->
+    <Content Update="appsettings.Local.json" Condition="Exists('appsettings.Local.json')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+</Project>

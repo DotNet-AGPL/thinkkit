@@ -1,0 +1,67 @@
+<view class="index-container">
+  <!-- 自定义导航栏 -->
+  <view class="custom-navbar" style="padding-top: {{statusBarHeight}}px;">
+    <view class="navbar-content">
+      <view class="navbar-left" bindtap="handleGoToMine">
+        <text class="navbar-btn-text">{{isLoggedIn ? '我的' : '去登录'}}</text>
+      </view>
+      <view class="navbar-center">
+        <text class="navbar-title">ThinkKit</text>
+      </view>
+      <view class="navbar-right"></view>
+    </view>
+  </view>
+
+  <!-- 加载中 -->
+  <view wx:if="{{loading}}" class="loading-section">
+    <text>加载中...</text>
+  </view>
+
+  <!-- 主内容区 -->
+  <scroll-view wx:else class="content-scroll" scroll-y style="padding-top: {{statusBarHeight + 44}}px;">
+    <!-- 分组区域（第二层菜单） -->
+    <view wx:if="{{currentGroups.length > 0}}" class="groups-container">
+      <view wx:for="{{currentGroups}}" wx:key="id" class="group-section">
+        <!-- 分组标题 -->
+        <view class="group-header">
+          <text class="group-title">{{item.name}}</text>
+        </view>
+        
+        <!-- 功能按钮网格（第三层菜单） -->
+        <view class="function-grid" wx:if="{{item.children && item.children.length > 0}}">
+          <view 
+            wx:for="{{item.children}}" 
+            wx:for-item="func"
+            wx:key="id"
+            class="function-item"
+            data-func="{{func}}"
+            bindtap="handleFunctionClick"
+          >
+            <view class="function-icon" style="background-color: {{func.iconColor || '#1890ff'}};">
+              <!-- 有有效图标（MD5值）显示图标 -->
+              <image wx:if="{{func.hasValidIcon}}" class="icon-image" src="{{func.icon}}" mode="aspectFit"></image>
+              <!-- 无有效图标显示文字（分行显示在图标上） -->
+              <view wx:else class="icon-text-wrapper">
+                <text wx:for="{{func.iconLines}}" wx:for-item="line" wx:key="idx" class="icon-text-line">{{line}}</text>
+              </view>
+            </view>
+            <!-- 功能名称 -->
+            <text class="function-label">{{func.name}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 无数据提示 -->
+    <view wx:if="{{currentGroups.length === 0}}" class="empty-section">
+      <text>暂无数据</text>
+    </view>
+  </scroll-view>
+
+  <!-- 底部导航 -->
+  <custom-tabbar 
+    activeIndex="{{activeIndex}}" 
+    menus="{{tabMenus}}"
+    bind:change="handleTabChange"
+  />
+</view>

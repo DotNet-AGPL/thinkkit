@@ -1,0 +1,24 @@
+<view class="custom-tabbar">
+  <view 
+    wx:for="{{tabList}}" 
+    wx:key="id" 
+    class="tabbar-item {{activeIndex === index ? 'active' : ''}}"
+    data-index="{{index}}"
+    data-item="{{item}}"
+    bindtap="handleTabChange"
+  >
+    <view class="tabbar-icon {{item.isLoginEntry ? 'login-entry-icon' : ''}}" style="background-color: {{item.isLoginEntry ? '#00B894' : (activeIndex === index ? item.activeColor : item.color)}}">
+      <!-- 有有效图标（MD5值）显示图标 -->
+      <image wx:if="{{item.hasValidIcon}}" class="icon-image" src="{{item.icon}}" mode="aspectFit"></image>
+      <!-- 我的显示用户头像首字（已登录时） -->
+      <text wx:elif="{{item.name === '我的' && isLoggedIn}}" class="avatar-text">{{avatarText}}</text>
+      <!-- 去登录入口显示箭头图标 -->
+      <text wx:elif="{{item.isLoginEntry}}" class="login-arrow">→</text>
+      <!-- 无有效图标显示文字分行 -->
+      <view wx:else class="icon-text-wrapper">
+        <text wx:for="{{item.iconLines}}" wx:for-item="line" wx:key="idx" class="icon-text-line">{{line}}</text>
+      </view>
+    </view>
+    <text class="tabbar-label {{item.isLoginEntry ? 'login-entry-label' : ''}}">{{item.name}}</text>
+  </view>
+</view>

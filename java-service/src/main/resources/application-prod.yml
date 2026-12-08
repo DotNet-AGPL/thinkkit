@@ -1,0 +1,73 @@
+# ===========================================
+# 生产环境配置 (Production)
+# ===========================================
+
+# 应用配置
+app:
+
+server:
+  port: ${SERVER_PORT:8080}
+  # 生产环境优化
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/plain
+  tomcat:
+    max-threads: 200
+    min-spare-threads: 20
+    accept-count: 100
+    connection-timeout: 5000
+
+spring:
+  # SQLite（容器内路径，建议挂载卷：/app/data）
+  datasource:
+    dynamic:
+      primary: master
+      strict: false
+      ttl: true
+      datasource:
+        master:
+          url: jdbc:sqlite:${APP_SQLITE_PATH:/app/data/thinkkit.db}?journal_mode=WAL&busy_timeout=20000&foreign_keys=on
+          driver-class-name: org.sqlite.JDBC
+          hikari:
+            maximum-pool-size: 5
+            minimum-idle: 1
+            idle-timeout: 600000
+            connection-timeout: 30000
+            max-lifetime: 1800000
+            leak-detection-threshold: 60000
+
+  # 生产环境关闭所有开发工具
+  devtools:
+    restart:
+      enabled: false
+    livereload:
+      enabled: false
+
+mybatis-plus:
+  configuration:
+    # 生产环境关闭 SQL 日志打印
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+jwt:
+  # 生产环境密钥必须通过环境变量注入，且必须足够复杂
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:3600000}  # 默认1小时
+  header: Authorization
+  prefix: Bearer
+
+logging:
+  level:
+    root: error
+    com.thinkkit: error
+    org.springframework.security: error
+    org.springframework.web: error
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: ${LOG_PATH:logs}/thinkkit-prod.log
+    max-size: 1GB
+    max-history: 90
+    total-size-cap: 10GB
+  logback:
+    rollingpolicy:
+      clean-history-on-start: false

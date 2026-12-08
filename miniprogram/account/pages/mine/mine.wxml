@@ -1,0 +1,35 @@
+<view class="mine-container">
+  <!-- 用户信息区域 -->
+  <view class="user-section">
+    <view class="user-info">
+      <view class="avatar" style="background-color: {{avatarColor}}">
+        <text class="avatar-text">{{avatarText}}</text>
+      </view>
+      <view class="user-detail">
+        <text class="username">{{userInfo.nickname || userInfo.username || '未登录'}}</text>
+        <text class="phone" wx:if="{{userInfo.phone}}">{{userInfo.phone}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 菜单列表 -->
+  <view class="menu-section">
+    <view class="menu-group">
+      <view class="menu-item" bindtap="handleLoginHistory">
+        <view class="menu-icon" style="background-color: #e6f7ff;">
+          <text style="color: #1890ff;">日</text>
+        </view>
+        <text class="menu-label">登录日志</text>
+        <text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item" bindtap="handleLogout">
+        <view class="menu-icon" style="background-color: #fff1f0;">
+          <text style="color: #ff4d4f;">退</text>
+        </view>
+        <text class="menu-label">退出登录</text>
+        <text class="menu-arrow">›</text>
+      </view>
+    </view>
+  </view>
+
+</view>

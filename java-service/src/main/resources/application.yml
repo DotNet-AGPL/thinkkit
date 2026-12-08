@@ -1,0 +1,150 @@
+# ===========================================
+# ThinkKit 主配置文件
+# 默认激活 dev 环境，可通过以下方式覆盖：
+# 1. 命令行: --spring.profiles.active=prod
+# 2. 环境变量: SPRING_PROFILES_ACTIVE=prod
+# 3. JVM参数: -Dspring.profiles.active=prod
+# ===========================================
+
+# 文件上传配置
+file:
+  upload:
+    # 上传文件存储路径，相对于项目根目录
+    path: files
+
+# 服务端配置
+# pathBase(context-path) 支持任意层级部署，默认不设置(即 /)
+# 示例：
+#   一级: 不设置 或 /
+#   二级: /app       → pathBase=/app/
+#   三级: /app/v1    → pathBase=/app/v1/
+#   命令行覆盖: --server.servlet.context-path=/app/v1
+#   环境变量覆盖: SERVER_SERVLET_CONTEXT_PATH=/app/v1
+server:
+  port: 8080
+  servlet:
+    context-path: ${APP_CONTEXT_PATH:}
+
+# 数据库提供程序（对齐 .NET 的 Database:Provider；连接串仍在 spring.datasource）
+database:
+  provider: SQLite
+
+spring:
+  application:
+    name: thinkkit
+  # 默认激活 dev 环境
+  profiles:
+    active: dev
+
+  # Web配置
+  web:
+    mvc:
+      throw-exception-if-no-handler-found: true
+    resources:
+      add-mappings: false
+
+  # 虚拟线程配置
+  threads:
+    virtual:
+      enabled: true
+      core-pool-size: 50
+      max-pool-size: 200
+      idle-timeout: 60s
+
+  # 缓存配置
+  cache:
+    # 缓存过期时间（秒），默认1分钟
+    expire-seconds: 60
+    # 缓存最大权重（字节），默认100MB
+    maximum-weight: 104857600
+
+  # Servlet 配置
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+  # 数据库：SQLite（单机，唯一数据库）
+  # 可通过 APP_SQLITE_PATH 覆盖路径；重置数据库 = 删除该文件后重启
+  datasource:
+    dynamic:
+      primary: master
+      strict: false
+      ttl: true
+      datasource:
+        master:
+          url: jdbc:sqlite:${APP_SQLITE_PATH:./data/thinkkit.db}?journal_mode=WAL&busy_timeout=15000&foreign_keys=on
+          driver-class-name: org.sqlite.JDBC
+          hikari:
+            # SQLite 单写：池不要大
+            maximum-pool-size: 5
+            minimum-idle: 1
+            idle-timeout: 600000
+            connection-timeout: 30000
+            max-lifetime: 1800000
+
+# MyBatis-Plus 公共配置
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.thinkkit.entity
+  # 枚举包扫描，支持 YesNoEnum / BillStatusEnum 等共享枚举
+  type-enums-package: com.thinkkit.common.enums
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT 公共配置
+jwt:
+  header: Authorization
+  prefix: Bearer
+  # 白名单路径列表 - 这些路径不需要 JWT 认证即可访问
+  # 支持 Ant 风格的路径模式：
+  #   ? 匹配单个字符
+  #   * 匹配零个或多个字符（不包括路径分隔符）
+  #   ** 匹配零个或多个目录
+  #
+  # 注意：路径应该匹配实际请求路径（不包含 context-path）
+  # 例如：生产环境 context-path=/api，请求 /api/auth/login，
+  # 但过滤器看到的是 /auth/login
+  whitelist:
+    - /auth/**           # 认证相关接口（登录、注册等）
+    - /public/**         # 公开接口（健康检查、服务信息等）
+    - /error             # 错误页面
+    - /swagger-ui/**     # Swagger UI 文档
+    - /v3/api-docs/**    # OpenAPI 文档
+    - /swagger-ui.html   # Swagger UI 首页
+    - /webjars/**        # Swagger 静态资源
+    - /swagger-resources/** # Swagger 资源
+    - /files/**          # 静态文件访问（无需认证）
+    - /static/**          # 前端静态资源（无需认证）
+    - /actuator/**          # Spring Boot Actuator 监控端点
+
+# 日志配置
+logging:
+  level:
+    root: info
+    com.thinkkit: info
+    org.springframework.security: info
+    org.springframework.web: info
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  # 统一日志模式：所有日志输出到 log_all.log（复杂问题排查时开启）
+  unified-logging: false
+
+# AI 助手（行为参数；模型通道的 Key / 端点 / 并发由 sys_ai_provider 维护）
+ai:
+  # 关闭后对话接口返回 503，运维与通道管理接口仍可用
+  enabled: false
+  timeout-seconds: 120
+  max-tool-calls: 6
+  max-rows: 50
+  max-output-tokens: 2048
+  cooldown-seconds: 60
+  history-turns: 6
+  history-max-chars: 6000
+  history-message-max-chars: 2000

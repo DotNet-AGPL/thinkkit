@@ -1,0 +1,35 @@
+// 列表页统一布局：搜索区 + 表格区 合并为一张"工作台卡"
+// 安全区由布局 .page-container 统一提供，页面自身不再加 padding。
+.list-page {
+  padding: 0;
+
+  // 相邻卡片视觉合并：边框重叠为一条中缝
+  > .el-card + .el-card {
+    margin-top: -1px;
+  }
+
+  > .search-card {
+    margin-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  > .search-card .el-card__body {
+    padding: 16px 20px;
+  }
+
+  > .table-card {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  > .table-card .el-card__body {
+    padding: 0;
+  }
+
+  .pagination-wrapper {
+    display: flex;
+    justify-content: flex-end;
+    padding: 16px 20px;
+  }
+}

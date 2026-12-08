@@ -1,0 +1,43 @@
+# ===========================================
+# 开发环境配置 (Development)
+# ===========================================
+
+# 应用配置
+app:
+
+server:
+  port: 8080
+
+# 数据源连接统一在 application.yml 中配置（单一来源），此处仅保留开发环境差异项
+spring:
+  # 开发环境启用热更新
+  devtools:
+    restart:
+      enabled: true
+    livereload:
+      enabled: true
+
+mybatis-plus:
+  configuration:
+    # 通过 SLF4J 输出 SQL 日志，由 logback 统一控制
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+jwt:
+  # 开发环境使用简单的密钥（生产环境必须更换）
+  secret: dev-jwt-secret-key-for-development-only-do-not-use-in-production
+  expiration: 86400000  # 24小时
+
+logging:
+  level:
+    root: debug
+    com.thinkkit: debug
+    org.springframework.security: debug
+    org.springframework.web: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  # 统一日志模式（复杂问题排查时开启）
+  unified-logging: true
+
+
+# 开发环境默认开启 AI 助手（通道仍需在 AI 模型配置中添加）
+ai:
+  enabled: true

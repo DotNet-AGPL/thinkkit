@@ -1,0 +1,16 @@
+{
+  "name": "thinkkit-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "description": "ThinkKit 浏览器端 E2E 验收脚本（真实登录 + DOM 断言）",
+  "scripts": {
+    "test": "node run-all.js",
+    "smoke": "node smoke.js",
+    "ai": "node ai-e2e.js",
+    "time": "node time-sweep.js"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

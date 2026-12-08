@@ -1,0 +1,39 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- CS0436: AutoWire 生成器注入的属性类型与已编译同名类型冲突（无害） -->
+    <NoWarn>$(NoWarn);CS0436;AW013</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 领域服务自注册（AutoWire 源生成器；PrivateAssets=all，不流向消费者） -->
+    <PackageReference Include="AutoWire" Version="1.26.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 仅需 IdentityUser<TKey>（Identity 抽象），不引 EF Core / ASP.NET 框架；Domain 保持薄依赖 -->
+    <PackageReference Include="Microsoft.Extensions.Identity.Stores" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 直播观看记录：实体自带 GetCached/SetCached（采集热路径，IMemoryCache 仅在方法签名中使用） -->
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
+    <PackageReference Include="PolyType" Version="1.4.1" />
+    <!-- 版本化克隆：源生成 Mapperly（UseDeepCloning=true 才真克隆，否则同类型退化为 return source） -->
+    <PackageReference Include="Riok.Mapperly" Version="5.0.0-next.12">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,8 @@
+﻿{
+  "name": "local-connector-mysql",
+  "version": "1.0.0",
+  "description": "Connect to MySQL database, execute queries, and manage data",
+  "dependencies": {
+    "mysql2": "latest"
+  }
+}

@@ -1,0 +1,53 @@
+<!--pages/bind/bind.wxml-->
+<view class="bind-container">
+  <!-- 顶部提示 -->
+  <view class="header-section">
+    <image class="icon" src="/assets/icons/security.png" mode="aspectFit"></image>
+    <text class="title">绑定系统账号</text>
+    <text class="desc">请使用您的系统账号进行绑定，绑定后可使用微信快速登录</text>
+  </view>
+
+  <!-- 表单区域 -->
+  <view class="form-section">
+    <view class="form-item">
+      <text class="form-label">账号</text>
+      <input class="form-input" 
+             placeholder="请输入用户账号" 
+             value="{{loginName}}" 
+             bindinput="handleloginNameInput" />
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">密码</text>
+      <input class="form-input" 
+             placeholder="请输入密码" 
+             password="{{true}}" 
+             value="{{password}}" 
+             bindinput="handlePasswordInput" />
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">确认密码</text>
+      <input class="form-input" 
+             placeholder="请再次输入密码" 
+             password="{{true}}" 
+             value="{{confirmPassword}}" 
+             bindinput="handleConfirmPasswordInput" />
+    </view>
+  </view>
+
+  <!-- 按钮区域 -->
+  <view class="button-section">
+    <button class="btn-primary" bindtap="handleBind" loading="{{loading}}">
+      确认绑定
+    </button>
+    <button class="btn-secondary" bindtap="handleCancel">
+      取消
+    </button>
+  </view>
+
+  <!-- 底部提示 -->
+  <view class="footer-section">
+    <text class="footer-text">绑定后，您可以使用微信一键登录</text>
+  </view>
+</view>

@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "登录日志",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {}
+}

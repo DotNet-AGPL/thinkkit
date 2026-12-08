@@ -1,0 +1,26 @@
+@use './tokens' as *;
+
+// 变量定义（值统一来自设计令牌 tokens.scss）
+$header-height: 60px;
+
+// 品牌色
+$primary-color: $app-color-primary;
+$brand-gradient: $app-brand-gradient;
+$brand-gradient-hover: $app-brand-gradient-hover;
+
+// 侧栏（浅色 + 品牌色激活）
+$menu-bg: $app-menu-bg;
+$menu-hover: $app-menu-hover;
+$menu-border: $app-menu-border;
+$menu-text: $app-menu-text;
+$menu-muted: #909399;
+$menu-input-bg: $app-menu-input-bg;
+$menu-input-border: $app-menu-border;
+$menu-active-bg: $app-menu-active-bg;
+$menu-active-text: $primary-color;
+
+// 其它
+$main-bg: $app-bg-main;
+$card-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+$header-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+$transition-duration: 0.3s;
