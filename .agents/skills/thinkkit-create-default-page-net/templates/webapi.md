@@ -112,7 +112,9 @@ public static class {PageName}Endpoints
         {
             await {entityName}AppService.DeleteAsync(code);
             return Result.Success().ToApiResult();
-        });
+        })
+        // 删除是敏感操作：端点级规则覆盖组级页面权限，需单独授权
+        .RequirePermission(PermissionCodes.{PageName}Delete);
 
         group.MapGet("/options", async ({EntityName}AppService {entityName}AppService) =>
         {
@@ -143,7 +145,7 @@ public static class {PageName}Endpoints
 | GET | `/{aggregate}/{page}/code/{code}` | `group.MapGet("/code/{code}", ...)` | `Result<{PageName}Vo.DetailVo>` | 详情 |
 | POST | `/{aggregate}/{page}` | `group.MapPost("", ...)` | `Result<{PageName}Vo.DetailVo>` | 创建 |
 | PUT | `/{aggregate}/{page}/code/{code}` | `group.MapPut("/code/{code}", ...)` | `Result<{PageName}Vo.DetailVo>` | 更新 |
-| DELETE | `/{aggregate}/{page}/code/{code}` | `group.MapDelete("/code/{code}", ...)` | `Result` | 删除（软删除） |
+| DELETE | `/{aggregate}/{page}/code/{code}` | `group.MapDelete("/code/{code}", ...).RequirePermission(PermissionCodes.{PageName}Delete)` | `Result` | 删除（软删除，需 `{aggregate}:{page}:delete`） |
 | GET | `/{aggregate}/{page}/options` | `group.MapGet("/options", ...)` | `Result<List<{PageName}Vo.OptionVo>>` | 下拉选项 |
 | POST | `/{aggregate}/{page}/batch-create` | `group.MapPost("/batch-create", ...)` | `Result<{PageName}Dto.ImportResultDto>` | 批量创建 |
 
@@ -155,6 +157,8 @@ public static class {PageName}Endpoints
 - 集合根路径使用 `group.MapPost("", ...)`，不要写成 `/`，避免产生尾斜杠差异。
 - 端点组显式声明授权方式（`using Shared.Authorization;`，权限码统一放 `PermissionCodes`）：
   - 管理端默认：`.RequirePermission(PermissionCodes.{Module})`（任意一个码命中即放行）
+  - **危险操作（删除）** 🔒：在 DELETE 端点上覆盖组级规则 → `.RequirePermission(PermissionCodes.{PageName}Delete)`；同时在 `src/Shared/Authorization/PermissionCodes.cs` 的「危险操作」区新增常量
+    `public const string {PageName}Delete = "{aggregate}:{page}:delete";`，与前端 `v-auth` 同码
   - 本人或管理权限：`.RequireSelfOrPermission("userCode", PermissionCodes.{Module})`
   - 跨页面共享的只读数据：`.AllowAnyAuthenticated()`
   - 仅超管：`.RequireAdminOnly()`

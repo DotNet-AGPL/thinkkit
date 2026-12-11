@@ -1,20 +1,21 @@
-# 数据库建表（EF Core EntityConfiguration）模板
+# 数据库建表（EF Core EntityConfiguration + V* SQL 基线）模板
 
-> dotnet-service 的唯一建表基线是 EF Core `EnsureCreated`：启动时按 `EntityConfiguration` 建库建表。
-> `dotnet-service/sql/` 目录已删除，**不再生成/维护 SQL 迁移脚本**，上游 `sql/` 也不同步搬运。
+> **建表基线 = `dotnet-service/sql/V{version}__create_{module}_tables.sql`**，生成后**必须手工执行**。
+> `EntityConfiguration` 只负责 EF Core 映射；表名、列名、类型必须与 SQL 脚本严格一致。
+> EF Core `EnsureCreated` 仅用于本地空库快速起库，**不作为交付/验收依据**。
 
 ## 输出位置
 
 ```
-dotnet-service/src/Infrastructure/Persistence/EntityConfigurations/{Module}/{EntityName}Configuration.cs
+dotnet-service/sql/V{version}__create_{module}_tables.sql                 # 建表基线（手工执行）
+dotnet-service/src/Infrastructure/Persistence/EntityConfigurations/{Module}/{EntityName}Configuration.cs   # EF 映射
 ```
 
 **约定**：
+- 版本号 = `dotnet-service/sql/` 下现有 `V*` 最大值 +1（目录为空从 `V1` 开始；目录不存在则创建）
 - 主表 + 子表放在同一模块的配置目录下，每个实体一个 `{EntityName}Configuration`
-- 表名、列名、类型必须与 C# 实体一致（`EnsureCreated` 按配置直接建表）
-- 改表结构后需删除运行库文件（`app_data/WebApi.db*`）再重启，否则旧表不会变更
-
-## 参考 DDL（仅排查问题 / 手工建库时参考）
+- SQL 脚本与 Configuration 同步生成，字段必须一一对应
+- 脚本保持幂等：`CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`
 
 ## 方言选择 ⭐
 
@@ -68,7 +69,7 @@ dotnet-service/src/Infrastructure/Persistence/EntityConfigurations/{Module}/{Ent
 
 ```sql
 -- ============================================================
--- 参考 DDL：库存/客户表结构（实际建表由 EF Core EnsureCreated 完成）
+-- 脚本模板：库存/客户表结构（生成到 sql/V{version}__create_*_tables.sql 并手工执行）
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS biz_customer (
@@ -123,7 +124,7 @@ CREATE INDEX IF NOT EXISTS ix_biz_customer_contact_uid ON biz_customer_contact (
 
 ```sql
 -- ============================================================
--- 参考 DDL：PostgreSQL 方言（实际建表由 EF Core EnsureCreated 完成）
+-- 脚本模板：PostgreSQL 方言（生成到 sql/V{version}__create_*_tables.sql 并手工执行）
 -- 客户信息表结构参考
 -- ============================================================
 
@@ -178,11 +179,26 @@ CREATE INDEX IF NOT EXISTS ix_biz_customer_contact_uid ON biz_customer_contact (
 ## 生成步骤
 
 1. 读取 `dotnet-service/src/Presentation/WebApi/appsettings.json` 的 `Database:Provider` 确认实际库类型
-2. 在 `EntityConfigurations/{Module}/` 下新增或修改 `{EntityName}Configuration`
-3. 按上方字段/类型映射配置主表与子表（含索引、逻辑删除、审计字段）
-4. 提示用户：删除 `app_data/WebApi.db*` 后启动，由 `EnsureCreated` 重建表
+2. 确定版本号：扫描 `dotnet-service/sql/V*`，取最大值 +1（目录为空用 `V1`；目录不存在则创建）
+3. 生成 `dotnet-service/sql/V{version}__create_{module}_tables.sql`：主表 + 子表 + 索引（幂等，SQLite / Postgres 方言跟随 Provider）
+4. 在 `EntityConfigurations/{Module}/` 下新增或修改 `{EntityName}Configuration`，表名/列名/类型与脚本严格一致
+5. **提示用户手工执行（不自动运行）**：
 
-> ⚠️ **一致性要求**：`EntityConfiguration` 的表名、列名、类型必须与实体属性、前端契约保持一致，否则 EF Core 查询报错。
+   ```powershell
+   # SQLite：<db> 为启动目录下的 app_data/WebApi.db
+   db-sqlite.exe query <db> -f dotnet-service/sql/V{version}__create_{module}_tables.sql
+   # 或
+   sqlite3 <db> ".read dotnet-service/sql/V{version}__create_{module}_tables.sql"
+   ```
+
+   ```bash
+   psql -h <host> -U <user> -d <db> -f dotnet-service/sql/V{version}__create_{module}_tables.sql
+   ```
+
+6. 执行后校验：`SELECT name FROM sqlite_master WHERE type='table' AND name='{table_name}';`（Postgres 用 `\dt`）
+
+> ⚠️ **一致性要求**：SQL 脚本、`EntityConfiguration`、实体属性、前端契约四者的表名/列名/类型必须一致，否则 EF Core 查询或页面会报错。
+> `EnsureCreated` 只在空库时按 Configuration 建表，不能替代本脚本，也不能保证已有库的结构变更。
 
 ### 单据表额外字段（需要审批的单据）
 

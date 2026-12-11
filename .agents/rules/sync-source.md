@@ -28,7 +28,7 @@ E:\Z_F_Data\Bobmao\会议系统-论坛\ForumConferenceClient
 - `src/Presentation/{MeetClientAva,MeetClientNet,ConsoleApp}`、`meetvue.esproj`
 - `meetvue/dist`、`deploy-out/`、`**/bin`、`**/obj`、`**/node_modules`、`.nuget/`、`.vs/`、`TestResults/`
 - `appsettings.Local.json`（含真实 Key，只保留构建规则，不保留内容）
-- 上游 `sql/` 不再同步（数据库以本仓库 `java-service/.../db/init.sql` 为准，.NET 用 EF EnsureCreated）
+- 上游 `sql/` 不再同步（本仓库业务建表基线为 `java-service/sql/V*.sql` / `dotnet-service/sql/V*.sql`，**手工执行**；系统表 Java 走 `db/init.sql`，.NET 由 EF `EnsureCreated` 仅本地起库）
 - `docs/reports`、`docs/plans`、`memory-bank`（历史文档，本仓库不保留）
 
 ### 必做改写（源 → 本仓库）
@@ -48,7 +48,7 @@ E:\Z_F_Data\Bobmao\会议系统-论坛\ForumConferenceClient
 
 1. `Domain` → `Application` → `Infrastructure` → `Shared`（`robocopy /E /XD Meet bin obj`）
 2. `Presentation/MeetServer` → `Presentation/WebApi`，然后做上表改写
-3. `tests`（去会议用例）；**SQL 不同步**（数据库以本仓库 `java-service/.../db/init.sql` 为准，.NET 用 EF EnsureCreated）
+3. `tests`（去会议用例）；**SQL 不同步**（上游 `sql/` 不搬运；本仓库业务表基线为各自 `sql/V*.sql`，手工执行）
 4. `vue-app/src`（先对比哈希，只搬差异文件）+ `package.json` 依赖 + `npm install`
 5. `.agents/rules`（新增规则文件时同步，`skills` 里会议示例需去会议化）
 6. 更新 `dotnet-service/README.md` 中受影响的说明

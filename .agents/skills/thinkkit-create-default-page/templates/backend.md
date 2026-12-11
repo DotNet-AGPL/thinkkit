@@ -19,7 +19,7 @@
   VO   `java-service/src/main/java/com/thinkkit/sysModule/{module}/vo/{PageName}VO.java`  
   应用服务   `java-service/src/main/java/com/thinkkit/sysModule/{module}/application/{EntityName}AppService.java`  
   Controller   `java-service/src/main/java/com/thinkkit/sysModule/{module}/controller/{PageName}Controller.java`  
-  建表脚本   `java-service/src/main/resources/db/init.sql`（唯一入口，SQLite 方言）  
+  建表脚本   `java-service/sql/V{version}__create_{module}_tables.sql`（SQLite 方言，手工执行）  
 
 > `{module}` 为模块包名（camelCase，如 `sysNotice`、`sysBusinessFile`）；`{aggregate}` 为路由聚合前缀（kebab-case，如 `notice`、`business-file`）；`{page}` 为页面子路由（kebab-case，如 `manage`）；`{path}` = `{aggregate}/{page}`。
 
@@ -572,6 +572,7 @@ public class {EntityName}AppService {
 - 取当前用户：Controller 参数 `@AuthenticationPrincipal User user`（`com.thinkkit.sysModule.sysUser.domain.User`）。
 - 管理员判定：`user.isAdmin()`；权限码校验：`roleAppService.hasPermissionByCode(user.getCode(), "system:xxx")`。
 - 无权限抛 `BusinessException(403, "无权限访问")`；未登录抛 `BusinessException(401, "未授权访问，请先登录")`。
+- **删除是敏感操作**：DELETE 端点必须校验 `{aggregate}:{page}:delete`，与前端删除按钮 `v-auth="'{aggregate}:{page}:delete'"` 使用同一权限码（管理员放行）。
 - 参考实现：`sysModule/sysAi/application/AiPermissionGuard`（管理员放行 + 权限码校验，可复用同一写法）。
 
 ```java
@@ -596,13 +597,17 @@ package com.thinkkit.sysModule.{module}.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.thinkkit.common.Result;
+import com.thinkkit.exception.BusinessException;
 import com.thinkkit.sysModule.{module}.dto.{PageName}DTO;
 import com.thinkkit.sysModule.{module}.application.{EntityName}AppService;
 import com.thinkkit.sysModule.{module}.vo.{PageName}VO;
+import com.thinkkit.sysModule.sysRelation.application.RoleAppService;
+import com.thinkkit.sysModule.sysUser.domain.User;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -618,6 +623,7 @@ import java.util.List;
 public class {PageName}Controller {
 
     private final {EntityName}AppService {entityName}AppService;
+    private final RoleAppService roleAppService;
 
     /** 分页查询 */
     @Operation(summary = "分页查询{中文名称}")
@@ -655,7 +661,8 @@ public class {PageName}Controller {
     /** 删除（软删除，按编码） */
     @Operation(summary = "删除{中文名称}")
     @DeleteMapping("/code/{code}")
-    public Result<Void> delete(@PathVariable String code) {
+    public Result<Void> delete(@PathVariable String code, @AuthenticationPrincipal User user) {
+        requirePermission(user, "{aggregate}:{page}:delete");
         {entityName}AppService.delete(code);
         return Result.success();
     }
@@ -672,6 +679,19 @@ public class {PageName}Controller {
     @PostMapping("/batch-create")
     public Result<{PageName}DTO.ImportResultDTO> batchCreate(@RequestBody List<{PageName}DTO.SaveDTO> list) {
         return Result.success({entityName}AppService.batchCreate(list));
+    }
+
+    /** 权限校验：管理员放行，其余按菜单权限码判断（principal 无 authorities，禁止 @PreAuthorize） */
+    private void requirePermission(User user, String permission) {
+        if (user == null) {
+            throw new BusinessException(401, "未授权访问，请先登录");
+        }
+        if (user.isAdmin()) {
+            return;
+        }
+        if (!roleAppService.hasPermissionByCode(user.getCode(), permission)) {
+            throw new BusinessException(403, "无权限访问");
+        }
     }
 }
 ```

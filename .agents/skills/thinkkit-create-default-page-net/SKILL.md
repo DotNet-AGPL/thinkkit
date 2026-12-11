@@ -36,7 +36,7 @@ description: Use when user asks to create an admin page, or says "创建管理�
 
 | 类型 | 路径 |
 |------|------|
-| **SQL 建表脚本** ⭐ | `sql/V{version}__create_{module}_tables.sql` |
+| **SQL 建表脚本** ⭐ | `sql/V{version}__create_{module}_tables.sql`（dotnet-service/sql/，手工执行） |
 | Domain 实体 | `src/Domain/{Module}/Aggregates/{EntityName}Aggregate/{EntityName}.cs` |
 | Domain 仓储接口 | `src/Domain/{Module}/Aggregates/{EntityName}Aggregate/I{EntityName}Repository.cs` |
 | Application Service | `src/Application/{Module}/{EntityName}/Services/{EntityName}AppService.cs` |
@@ -46,6 +46,7 @@ description: Use when user asks to create an admin page, or says "创建管理�
 | Data 仓储实现 | `src/Infrastructure/Persistence/Repositories/{Module}/{EntityName}Repository.cs` |
 | WebApi 模块聚合 | `src/Presentation/WebApi/Endpoints/{Module}/{Module}Endpoints.cs` |
 | WebApi 页面端点 | `src/Presentation/WebApi/Endpoints/{Module}/{PageName}Endpoints.cs` |
+| 权限码常量 🔒 | `src/Shared/Authorization/PermissionCodes.cs`（页面码 `{Module}` 与危险操作 `{PageName}Delete`） |
 
 ### 前端（`vue-app`）
 
@@ -317,6 +318,7 @@ export namespace CustomerManageDTO {
 - 避免花哨的动画效果
 - 对话框禁止点击遮罩关闭
 - 删除操作使用确认对话框
+- 双击表格行打开只读详情（复用同一弹窗，只读态不可编辑、不可提交）
 - 操作成功/失败有明确提示
 
 ---
@@ -355,6 +357,7 @@ export namespace CustomerManageDTO {
 
 | 文件类型 | 路径 | 不存在时 | 优先级 |
 |---------|------|----------|--------|
+| **SQL 建表脚本** ⭐ | `dotnet-service/sql/V{version}__create_{module}_tables.sql` | 生成（版本递增） | **最高** |
 | **EF Core 实体配置** ⭐ | `src/Infrastructure/Persistence/EntityConfigurations/{Module}/{EntityName}Configuration.cs` | 创建 | **最高** |
 | Domain 实体 | `src/Domain/{Module}/Aggregates/{EntityName}Aggregate/{EntityName}.cs` | 创建 | 高 |
 | Application Service | `src/Application/{Module}/{EntityName}/Services/{EntityName}AppService.cs` | 创建 | 高 |
@@ -364,9 +367,10 @@ export namespace CustomerManageDTO {
 | 前端页面 | `vue-app/src/views/{module}/{PageName}.vue` | 新建 | 高 |
 
 **建表基线** ⭐：
-- .NET 端以 EF Core `EnsureCreated` 为唯一建表基线（`dotnet-service/sql/` 已删除，上游 SQL 不再同步）
-- 新增实体只需补 `EntityConfiguration`，无需生成/执行 SQL 脚本
-- `EnsureCreated` 仅在库文件不存在时建表；改表结构需删除 `dotnet-service/.../app_data/WebApi.db*` 后重启
+- **唯一交付基线 = `dotnet-service/sql/V{version}__create_{module}_tables.sql`**，生成后**必须手工执行**
+- 目录不存在时创建；版本号取现有 `V*` 最大值 +1，空目录从 `V1` 开始
+- `EntityConfiguration` 只负责 EF Core 映射，**不能代替 SQL 脚本**：表名/列名/类型必须与脚本严格一致
+- EF Core `EnsureCreated` 仅用于本地空库快速起库，**不作为交付/验收依据**；已有库新增表一律执行 V* 脚本
 
 #### 2.2 关联实体校验（按需检查）
 
@@ -385,15 +389,28 @@ export namespace CustomerManageDTO {
 
 ### 3. SQL 建表脚本生成 ⭐
 
-> **强制要求**：所有实体创建必须生成 SQL 建表脚本，不可跳过。
+> **强制要求**：所有实体创建必须生成 SQL 建表脚本并手工执行，不可跳过，也不得只靠 `EnsureCreated`。
 
 1. **读取模板**：完整读取 `templates/database.md` 模板文件 ⭐
 2. **确定方言**：读取 `src/Presentation/WebApi/appsettings.json` 的 `Database:Provider`（SQLite 默认 / Postgres）
-3. **确定版本号**：从步骤 2.1 获取的最新版本号 +1
-4. **生成脚本**：`sql/V{version}__create_{module}_tables.sql`
-   - 主表 + 所有子表 CREATE TABLE + 索引
+3. **确定版本号**：`dotnet-service/sql/` 不存在则创建；取现有 `V*` 最大值 +1，空目录从 `V1` 开始
+4. **生成脚本**：`dotnet-service/sql/V{version}__create_{module}_tables.sql`
+   - 主表 + 所有子表 `CREATE TABLE IF NOT EXISTS` + 索引（幂等）
    - 表名、列名、类型必须与 EntityConfiguration 完全一致
-5. **提示用户**：手动执行该脚本（或启动后端由 EnsureCreated 自动建表）
+5. **提示用户手工执行（不自动运行）**：
+
+   ```powershell
+   # SQLite：<db> 为启动目录下的 app_data/WebApi.db（直接跑 bin 下 exe 时是 bin 内 app_data）
+   db-sqlite.exe query <db> -f dotnet-service/sql/V{version}__create_{module}_tables.sql
+   # 或
+   sqlite3 <db> ".read dotnet-service/sql/V{version}__create_{module}_tables.sql"
+   ```
+
+   ```bash
+   psql -h <host> -U <user> -d <db> -f dotnet-service/sql/V{version}__create_{module}_tables.sql
+   ```
+
+6. **执行后校验**：`SELECT name FROM sqlite_master WHERE type='table' AND name='{table_name}';`（Postgres 用 `\dt`）
 
 ### 4. .NET 后端代码生成
 
@@ -461,6 +478,8 @@ export namespace CustomerManageDTO {
 | 导出映射 | `excelData` 和 `headers` 的 key 使用中文标签，值为 `row.字段名` |
 | 导入校验 | 必填字段添加 `if (!row['中文标签'])` 校验，非必填字段用条件赋值 |
 | 列宽设置 | 文本20、编码15、数字10、状态10、日期15、长文本30 |
+| 删除权限 🔒 | 列表行删除按钮必须带 `v-auth="'{aggregate}:{page}:delete'"`，后端 DELETE 端点校验同一权限码 |
+| 双击查看 👁 | 表格 `@row-dblclick` 打开只读弹窗；主表单 `:disabled`，子表控件逐个 `:disabled` 并隐藏新增/删除，底部仅「关闭」 |
 
 ### 6. 路由注册（嵌套结构）⭐
 
@@ -479,7 +498,7 @@ export namespace CustomerManageDTO {
 
 | 检查项 | 检查内容 | 缺失时的处理 | 优先级 |
 |--------|----------|--------------|--------|
-| **SQL 脚本** ⭐ | **`sql/V*__create_{module}_tables.sql` 是否存在** | **提示缺少 SQL 脚本，必须生成** | **最高** |
+| **SQL 脚本** ⭐ | **`dotnet-service/sql/V*__create_{module}_tables.sql` 是否存在，且已提示手工执行** | **提示缺少 SQL 脚本，必须生成并给出手工执行命令** | **最高** |
 | **后端端点注册** ⭐ | **`{Module}Endpoints.cs` 是否调用 `Map{PageName}Endpoints()`；新模块是否在 `ApiEndpoints.cs` 注册** | **补上聚合注册，否则 404** | **最高** |
 | 路由注册 | `vue-app/src/router/index.ts` 是否导入 `{module}Routes` | 自动追加 | 高 |
 | **样式代码存在** ⭐ | **检查 `<style lang="scss" scoped>` 是否存在且包含多行内容** | **提示用户重新生成** | 高 |
@@ -487,12 +506,16 @@ export namespace CustomerManageDTO {
 | **列表页规范** ⭐ | 根容器为 `class="list-page"`，scoped 未重复声明卡片间距、未写死品牌色 | 改为 `list-page` 并删除重复声明 | 高 |
 | **颜色令牌** ⭐ | 生成页不得含**任何 hex**（`npm run lint:colors` 必须 0 命中），一律用 `var(--el-*)` / `var(--app-*)` | 改为令牌后重新生成 | 高 |
 | **PolyType 注解** | 实体/Vo/Dto（含内嵌类）是否 `partial` + `[GenerateShape]`，文件是否有 `using PolyType;` | 补上注解与 `using PolyType;` | 中 |
+| **删除权限** 🔒 | 删除按钮含 `v-auth="'{aggregate}:{page}:delete'"`；DELETE 端点 `.RequirePermission(PermissionCodes.{PageName}Delete)`；常量与权限码一致 | 补 `v-auth` / 端点级授权 / 常量，裸删除直接判不合格 | 高 |
+| **只读查看** 👁 | 表格含 `@row-dblclick`；只读态无「确定」、子表无新增/删除、主表单与子表控件禁用；选择列/操作列双击不触发 | 按模板补齐只读模式 | 中 |
+
+> 🔒 删除权限靠菜单授权：生成后需在菜单管理为该页面新增 BUTTON 权限（权限标识 = `{aggregate}:{page}:delete`）并授予角色；未授权的非管理员看不到删除按钮，直接调接口返回 403（超级管理员不受影响）。
 
 ---
 
 ## 约束
 
-0. **强制生成 SQL 脚本** ⭐：所有实体创建必须包含 SQL 建表脚本，这是强制要求，不可跳过。命名规则：`V{version}__create_{module}_tables.sql`，版本号递增，方言跟随 `Database:Provider`。
+0. **强制生成 SQL 脚本** ⭐：所有实体创建必须包含 SQL 建表脚本，这是强制要求，不可跳过。命名规则：`V{version}__create_{module}_tables.sql`（放 `dotnet-service/sql/`），版本号递增，方言跟随 `Database:Provider`；脚本随代码提交，**必须手工执行**，不得用 `EnsureCreated` 代替基线。
 
 1. **强制读取所有模板** ⭐：必须读取 `templates/` 目录下的所有模板文件（包括 `database.md`），禁止跳过任何文件。遗漏模板文件会导致生成不完整。
 
@@ -517,6 +540,7 @@ export namespace CustomerManageDTO {
 - ✅ **必须**（单据实体）：继承 `BillEntity`（**不要**重复声明 `BillStatus`；`bill_status` 列与索引由 `AppDbContext` 统一映射，Configuration 里不要写），状态流转调 `Submit/Approve/Reject/Close`，写操作前 `EnsureEditable()`；前端用 `BillStatusTag` + `BILL_STATUS_OPTIONS`（见 `docs/单据审批规范.md`）
 - ✅ **必须**：当存在子实体时，生成独立子实体处理方法（`AddXxx` / `UpdateXxx(old, next)` / `DeleteXxx`），禁止内联到 `CreateAsync`/`UpdateAsync` 主方法
 - ✅ **必须**：删除主表时级联软删除"本聚合子表"（各聚合仓库覆盖 `CascadeDeleteChildren`，与主表同一操作）；**逻辑关联不级联**（见 `code-rules.md`）；`Menu` 有子菜单时**禁止删除**
+- ✅ **必须** 🔒：DELETE 端点用端点级 `.RequirePermission(PermissionCodes.{PageName}Delete)` 覆盖组级页面权限，并在 `src/Shared/Authorization/PermissionCodes.cs`「危险操作」区新增 `public const string {PageName}Delete = "{aggregate}:{page}:delete";`
 - ❌ **禁止**：引入其他 Service（只允许注入仓储接口，避免循环依赖）
 - ❌ **禁止**：手写 SQL（不使用 FromSqlRaw/ExecuteSqlRaw）
 - ❌ **禁止**：手动填充 CreateTime/UpdateTime/Deleted/CreateByCode/UpdateByCode（AutoFillSaveChangesInterceptor 自动处理）；删除统一调 `entity.SoftDelete()`（或 `repo.Delete(entity)`），勿在 Service 里手写这两个字段
@@ -532,6 +556,8 @@ export namespace CustomerManageDTO {
 - ✅ **必须**：导入时前端解析 Excel 并校验格式后，调用后端 `batch-create` 接口批量提交
 - ✅ **必须**：表单布局严格使用两列（`<el-col :span="12">`）或单列（`<el-col :span="24">`），禁止三列或更多列
 - ✅ **必须**：根容器固定 `class="list-page"`；卡片合并/间距/内边距/分页对齐由全局 `src/styles/list-page.scss` 提供，scoped 内不得重复声明 ⭐
+- ✅ **必须** 🔒：列表行删除按钮带 `v-auth="'{aggregate}:{page}:delete'"`，禁止裸删除；子表弹窗内的本地删行不需要权限标识
+- ✅ **必须** 👁：列表行双击打开同一弹窗的只读模式（`dialogMode='view'`）；只读态禁用主表单与子表控件、隐藏子表新增/删除、底部仅「关闭」、`handleSubmit` 首行兜底返回
 - ✅ **必须**：完整读取 `templates/frontend-style.md` 样式模板 ⭐
 - ✅ **必须**：保留 Sass 样式的所有换行和缩进格式 ⭐
 - ✅ **必须**：使用嵌套路由结构（父路由 + children）⭐
@@ -570,6 +596,8 @@ export namespace CustomerManageDTO {
 | {parent} | 主实体名（camelCase） | customer |
 | {Parent} | 主实体名（PascalCase） | Customer |
 
+> 🔒 删除权限码由占位符拼出：`{aggregate}:{page}:delete`（例：`customer:manage:delete`），前端 `v-auth`、`PermissionCodes.{PageName}Delete` 常量、端点授权必须完全一致。
+
 ---
 
 ## 验证方式
@@ -577,4 +605,5 @@ export namespace CustomerManageDTO {
 - 后端：`dotnet build`（编译通过）
 - 前端：在 `vue-app` 下 `npm run build`（tsc 类型检查 + Vite 构建）
 - 颜色校验：在 `vue-app` 下 `npm run lint:colors`（应为 0 命中）
+- SQL 基线：生成 `dotnet-service/sql/V*__create_*.sql` 并**手工执行**成功（`sqlite_master` / `\dt` 能查到新表）
 - 用最小实体端到端生成并核对全部文件（EntityConfiguration、后端各层、前端页面/API/类型/路由）

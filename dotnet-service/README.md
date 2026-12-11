@@ -4,7 +4,7 @@ ThinkKit 的 .NET 后端（企业组织架构 / 权限 / 审计 / 公告 / 文�
 
 - **后端**：.NET 11 + Minimal API（无 Controller）+ EF Core（SCD2 拉链版本化）
 - **前端**：`../app`（Vue 3 + Vite + Element Plus + Pinia）
-- **数据库**：默认 SQLite（`app_data/WebApi.db`，`EnsureCreated` 自动建表），可切 PostgreSQL
+- **数据库**：默认 SQLite（`app_data/WebApi.db`），可切 PostgreSQL；新建业务表的**建表基线为 `sql/V*__create_*.sql`（手工执行）**，EF `EnsureCreated` 仅用于本地空库快速起库
 - **权限**：端点级功能权限码（`Shared/Authorization`），启动期 fail-closed 审计
 
 ## 快速开始
@@ -15,6 +15,8 @@ dotnet run --project src/Presentation/WebApi
 ```
 
 默认账号：`admin / 123456`。接口前缀 `/api`，Swagger 在开发环境启用。
+
+> 新增业务表：生成 `dotnet-service/sql/V*__create_*.sql` 并**手工执行**；EF `EnsureCreated` 只用于本地空库起库。
 
 前端见 `../app`（`npm install; npm run dev`）。
 

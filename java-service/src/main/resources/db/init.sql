@@ -1,6 +1,7 @@
 -- ============================================================================
 -- ThinkKit 数据库初始化脚本（SQLite）
--- 唯一 SQL 入口：首次启动自动执行；重置数据库 = 删除 data/thinkkit.db* 后重启
+-- 系统表 + 种子基线：首次启动自动执行；重置数据库 = 删除 data/thinkkit.db* 后重启
+-- 新业务模块建表：java-service/sql/V{version}__create_{module}_tables.sql（手工执行，不追加本文件）
 --
 -- 本文件由 Java 实体反向生成，以实体为唯一来源：
 --   * 表/列集合 = BaseEntity 公共字段 + 各实体 private 字段（@TableField(exist=false) 除外）

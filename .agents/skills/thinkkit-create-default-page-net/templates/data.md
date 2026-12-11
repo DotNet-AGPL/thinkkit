@@ -16,7 +16,7 @@ src/Infrastructure/Persistence/
 
 ## 实体配置（EntityConfigurations/{Module}/{EntityName}Configuration.cs）
 
-> ⚠️ 表名、列名必须与生成的 SQL 脚本（`sql/V*.sql`）完全一致。
+> ⚠️ 表名、列名必须与生成的 SQL 基线脚本（`dotnet-service/sql/V*__create_*.sql`，手工执行）完全一致。
 
 ```csharp
 using Microsoft.EntityFrameworkCore;

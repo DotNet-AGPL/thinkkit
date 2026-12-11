@@ -36,7 +36,7 @@ description: Use when user asks to create an admin page, or says "创建管理�
 
 | 类型 | 路径 |
 |------|------|
-| **SQL 建表脚本** ⭐ | `java-service/src/main/resources/db/init.sql`（唯一入口，SQLite 方言，追加建表） |
+| **SQL 建表脚本** ⭐ | `java-service/sql/V{version}__create_{module}_tables.sql`（手工执行；`db/init.sql` 仅系统表 + 种子） |
 | Domain 实体 | `com.thinkkit.sysModule.{module}.domain.{EntityName}` |
 | Domain 仓储接口 | `com.thinkkit.sysModule.{module}.domain.{EntityName}Repository`（+ `{PageName}Query` 查询条件） |
 | Domain 领域服务 | `com.thinkkit.sysModule.{module}.domain.{DomainName}DomainService`（仅纯逻辑，无 Mapper） |
@@ -346,6 +346,7 @@ export namespace CustomerManageDTO {
 - 避免花哨的动画效果
 - 对话框禁止点击遮罩关闭
 - 删除操作使用确认对话框
+- 双击表格行打开只读详情（复用同一弹窗，只读态不可编辑、不可提交）
 - 操作成功/失败有明确提示
 
 ---
@@ -383,7 +384,7 @@ export namespace CustomerManageDTO {
 
 | 文件类型 | 路径 | 不存在时 | 优先级 |
 |---------|------|----------|--------|
-| **SQL 脚本** ⭐ | `db/init.sql`（唯一入口） | **检查现有脚本，生成/追加** | **最高** |
+| **SQL 脚本** ⭐ | `java-service/sql/V{version}__create_{module}_tables.sql`（新建业务模块），`db/init.sql` 仅系统表/种子 | **生成 V\* 脚本，版本递增** | **最高** |
 | Domain 实体/仓储/应用服务 | `com.thinkkit.sysModule.{module}.*` | 创建 | 高 |
 | Controller | `com.thinkkit.sysModule.{module}.controller.{PageName}Controller` | 创建 | 高 |
 | 前端 API | `vue-app/src/api/{module}/{pageName}.ts` | 新建 | 高 |
@@ -391,8 +392,10 @@ export namespace CustomerManageDTO {
 | 前端页面 | `vue-app/src/views/{module}/{PageName}.vue` | 新建 | 高 |
 
 **SQL 脚本检测** ⭐：
-- 唯一入口：`java-service/src/main/resources/db/init.sql`，将 DDL 追加到文件末尾（SQLite 方言，幂等 `CREATE TABLE IF NOT EXISTS`）
-- 不再新建增量补丁：项目未上线，开发库允许重建（删除 `data/thinkkit.db*` 后重启即可）
+- 新业务模块统一生成 `java-service/sql/V{version}__create_{module}_tables.sql`，**不再追加到 `db/init.sql`**
+- `db/init.sql` 冻结为系统表 + 种子基线（启动时仍自动执行），不承载新业务模块表
+- 版本号：`java-service/sql/` 下现有 `V*` 最大值 +1（目录为空从 `V1` 开始；目录不存在则创建）
+- 脚本随代码提交，生成后必须**手工执行**（本地库不执行则页面访问报表不存在）
 
 #### 2.2 关联实体校验（按需检查）
 
@@ -411,15 +414,23 @@ export namespace CustomerManageDTO {
 
 ### 3. SQL 建表脚本生成 ⭐
 
-> **强制要求**：所有实体创建必须生成建表 DDL，不可跳过（统一追加到 `db/init.sql`）。
+> **强制要求**：所有实体创建必须生成 `V*` 建表脚本并**手工执行**，不可跳过，也不得再追加到 `db/init.sql`。
 
 1. **读取模板**：完整读取 `templates/database.md` 模板文件 ⭐
-2. **确定版本号**：从步骤 2.1 获取的最新版本号 +1
-3. **生成脚本**：追加到 `java-service/src/main/resources/db/init.sql`（SQLite 方言）
-   - 主表 + 所有子表 `CREATE TABLE` + 索引
+2. **确定版本号**：`java-service/sql/` 不存在则创建；取现有 `V*` 最大值 +1，空目录从 `V1` 开始
+3. **生成脚本**：`java-service/sql/V{version}__create_{module}_tables.sql`（SQLite 方言）
+   - 主表 + 所有子表 `CREATE TABLE IF NOT EXISTS` + 索引（幂等）
    - 表名、列名、类型必须与 Entity `@TableField` 严格一致
-   - 包含完整字段定义、索引、注释
-4. **提示用户**：开发库重建方式 = 删除 `java-service/data/thinkkit.db*` 后重启（自动执行 init.sql）；上线后再引入 Flyway
+   - 包含完整字段定义、索引、行内 `--` 注释
+4. **提示用户手工执行（不自动运行）**：
+
+   ```powershell
+   # Java 本地库：java-service/data/thinkkit.db
+   db-sqlite.exe query java-service/data/thinkkit.db -f java-service/sql/V{version}__create_{module}_tables.sql
+   # 或
+   sqlite3 java-service/data/thinkkit.db ".read java-service/sql/V{version}__create_{module}_tables.sql"
+   ```
+5. **执行后校验**：`SELECT name FROM sqlite_master WHERE type='table' AND name='{table_name}';`
 
 ### 4. 后端代码生成
 
@@ -485,6 +496,8 @@ export namespace CustomerManageDTO {
 | 导出映射 | `excelData` 和 `headers` 的 key 使用中文标签，值为 `row.字段名` |
 | 导入校验 | 必填字段添加 `if (!row['中文标签'])` 校验，非必填字段用条件赋值 |
 | 列宽设置 | 文本20、编码15、数字10、状态10、日期15、长文本30 |
+| 删除权限 🔒 | 列表行删除按钮必须带 `v-auth="'{aggregate}:{page}:delete'"`，后端 DELETE 端点校验同一权限码 |
+| 双击查看 👁 | 表格 `@row-dblclick` 打开只读弹窗；主表单 `:disabled`，子表控件逐个 `:disabled` 并隐藏新增/删除，底部仅「关闭」 |
 
 ### 6. 路由注册（嵌套结构）⭐
 
@@ -503,19 +516,23 @@ export namespace CustomerManageDTO {
 
 | 检查项 | 检查内容 | 缺失时的处理 | 优先级 |
 |--------|----------|--------------|--------|
-| **SQL 脚本** ⭐ | `db/init.sql` 含该表 DDL | 提示缺少 SQL 脚本，必须生成 | **最高** |
+| **SQL 脚本** ⭐ | `java-service/sql/V*__create_{module}_tables.sql` 是否存在，且已提示手工执行 | 提示缺少 SQL 脚本，必须生成并给出执行命令 | **最高** |
 | 路由注册 | `vue-app/src/router/index.ts` 是否导入 `{module}Routes` | 自动追加 | 高 |
 | **样式代码存在** ⭐ | `<style lang="scss" scoped>` 是否存在且包含多行内容 | 提示用户重新生成 | 高 |
 | **样式格式正确** ⭐ | 样式是否为多行格式（非压缩单行） | 提示用户重新生成 | 高 |
 | **列表页规范** ⭐ | 根容器为 `class="list-page"`，scoped 未重复声明卡片间距、未写死品牌色 | 改为 `list-page` 并删除重复声明 | 高 |
+| **删除权限** 🔒 | 列表删除按钮含 `v-auth="'{aggregate}:{page}:delete'"`，且后端 DELETE 用同一权限码 | 补 `v-auth` / 对齐权限码，裸删除直接判不合格 | 高 |
+| **只读查看** 👁 | 表格含 `@row-dblclick`；只读态无「确定」、子表无新增/删除、主表单与子表控件禁用；选择列/操作列双击不触发 | 按模板补齐只读模式 | 中 |
 | **颜色令牌** ⭐ | 生成页不得含**任何 hex**（`npm run lint:colors` 必须 0 命中），一律用 `var(--el-*)` / `var(--app-*)` | 改为令牌后重新生成 | 高 |
 | **VO/DTO 内嵌** ⭐ | 每页一个大 `{PageName}VO` / 一个大 `{PageName}DTO`；详情/更新/删除按 `code/{code}` | 按模板重构 | 高 |
+
+> 🔒 删除权限靠菜单授权：生成后需在菜单管理为该页面新增 BUTTON 权限（权限标识 = `{aggregate}:{page}:delete`）并授予角色；未授权的非管理员看不到删除按钮，直接调接口返回 403（超级管理员不受影响）。
 
 ---
 
 ## 约束
 
-0. **强制生成 SQL 脚本** ⭐：所有实体创建必须包含建表 DDL，统一追加到 `db/init.sql`（SQLite 方言、幂等）。
+0. **强制生成 SQL 脚本** ⭐：所有实体创建必须生成 `java-service/sql/V{version}__create_{module}_tables.sql`（SQLite 方言、幂等），**手工执行**；禁止再向 `db/init.sql` 追加业务表 DDL。`init.sql` 只保留系统表 + 种子。
 
 1. **强制读取所有模板** ⭐：必须读取 `templates/` 目录下的所有模板文件（包括 `database.md`、`backend.md`），禁止跳过。遗漏模板文件会导致生成不完整。
 
@@ -537,6 +554,7 @@ export namespace CustomerManageDTO {
 - ✅ **必须**：关联下拉由本页 Controller 提供专用端点，应用服务注入关联聚合的 Repository（接口聚合原则）
 - ✅ **必须**：存在子实体时，生成独立子实体处理方法（`save{SubEntities}` / `load{SubEntities}` / `delete{SubEntities}`），禁止内联到 `create`/`update`
 - ✅ **必须**：删除主表时级联软删除所有子表
+- ✅ **必须** 🔒：DELETE 端点校验 `{aggregate}:{page}:delete`（`requirePermission(user, ...)`，管理员放行），与前端删除按钮使用同一权限码
 - ✅ **必须**：所有 Entity/DTO/VO 添加 `@Accessors(chain = true)`（Entity 另加 `@EqualsAndHashCode(callSuper = true)`）
 - ✅ **必须**：所有字段/类添加中文 Javadoc 注释
 - ❌ **禁止**：应用服务注入 Mapper 或其他 AppService（只能注入本聚合与关联聚合的 Repository）
@@ -553,6 +571,8 @@ export namespace CustomerManageDTO {
 - ✅ **必须**：导入时前端解析 Excel 并校验格式后，调用后端 `batch-create` 接口批量提交
 - ✅ **必须**：表单布局严格使用两列（`<el-col :span="12">`）或单列（`<el-col :span="24">`），禁止三列或更多列
 - ✅ **必须**：根容器固定 `class="list-page"`；卡片合并/间距/内边距/分页对齐由全局 `vue-app/src/styles/list-page.scss` 提供，scoped 内不得重复声明 ⭐
+- ✅ **必须** 🔒：列表行删除按钮带 `v-auth="'{aggregate}:{page}:delete'"`，禁止裸删除；子表弹窗内的本地删行不需要权限标识
+- ✅ **必须** 👁：列表行双击打开同一弹窗的只读模式（`dialogMode='view'`）；只读态禁用主表单与子表控件、隐藏子表新增/删除、底部仅「关闭」、`handleSubmit` 首行兜底返回
 - ✅ **必须**：完整读取 `templates/frontend-style.md` 样式模板 ⭐
 - ✅ **必须**：保留 Sass 样式的所有换行和缩进格式 ⭐
 - ✅ **必须**：使用嵌套路由结构（父路由 + children）⭐
@@ -590,6 +610,8 @@ export namespace CustomerManageDTO {
 | {subEntities} | 子实体复数（camelCase） | customerContacts |
 | {PREFIX} | 编码前缀（实体编码前缀，如 NOTICE） | NOTICE |
 
+> 🔒 删除权限码由占位符拼出：`{aggregate}:{page}:delete`（例：`notice:manage:delete`），前端 `v-auth` 与后端 `requirePermission` 必须完全一致。
+
 ---
 
 ## 验证方式
@@ -597,8 +619,8 @@ export namespace CustomerManageDTO {
 - 后端：`java-service/` 下 `mvn -DskipTests compile`（编译通过）
 - 前端：`vue-app/` 下 `npm run build`（tsc 类型检查 + Vite 构建）
 - 颜色校验：`vue-app/` 下 `npm run lint:colors`（应为 0 命中）
+- SQL 基线：生成 `java-service/sql/V*__create_*.sql` 并**手工执行**成功（`sqlite_master` 能查到新表）
 - 用最小实体端到端生成并核对全部文件（SQL 脚本、后端各层、前端页面/API/类型/路由）
-</content>
 
 ---
 

@@ -243,6 +243,7 @@ public class NoticeManageController {
 **规范说明**：
 - `@RequestMapping("/{aggregate}/{page}")`：聚合前缀 + 页面子路径（如 `/notice/manage`、`/business-file/manage`）
 - 详情/更新/删除统一按 `code`（`code/{code}`），**不使用数字 id**
+- **删除是敏感操作** 🔒：DELETE 端点必须校验 `{aggregate}:{page}:delete`（管理员放行，取 `@AuthenticationPrincipal User`），与前端删除按钮 `v-auth` 同码
 - 同一聚合多页时按页面拆多个 Controller（可共享同一 Service）
 - 统一返回 `Result<T>`；分页返回 `Result<Page<VO>>`（`Page` 序列化为 `{records,total,size,current,pages}`）
 - context-path 在 `application.yml` 中统一配置（`/api`）；Controller 只写相对路径，无需重复加 `/api`

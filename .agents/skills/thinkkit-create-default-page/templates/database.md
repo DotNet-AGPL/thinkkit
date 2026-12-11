@@ -1,7 +1,8 @@
-# 数据库模板（SQLite）
+# 数据库模板（SQLite / V* 建表基线）
 
-> 唯一入口：`java-service/src/main/resources/db/init.sql`（SQLite 方言，幂等追加）。
-> 表结构以该文件为准，DDL 必须与实体 `@TableField` 严格一致。
+> **新业务模块的建表基线 = `java-service/sql/V{version}__create_{module}_tables.sql`**，生成后**必须手工执行**。
+> `db/init.sql` 冻结为系统表 + 种子基线，**不再追加业务表 DDL**。
+> DDL 必须与实体 `@TableField` 严格一致。
 
 ## DDL 规范
 
@@ -26,7 +27,7 @@ remark         TEXT DEFAULT NULL
 
 **要点**
 
-- SQLite 不支持 `COMMENT`：字段含义写在 `init.sql` 的行内 `--` 注释里
+- SQLite 不支持 `COMMENT`：字段含义写在 V* 脚本的行内 `--` 注释里
 - 时间统一 `TEXT`（ISO8601 字符串），由 MyBatis-Plus 自动填充
 - **不建 `uid_open` 列**（SQLite 生成列语法与旧脚本不兼容），改用部分唯一索引：
 
@@ -126,14 +127,27 @@ CREATE INDEX IF NOT EXISTS ix_biz_customer_contact_uid ON biz_customer_contact (
 
 | 场景 | 路径 | 说明 |
 |------|------|------|
-| 建表 | `java-service/src/main/resources/db/init.sql` | 文件末尾追加 `CREATE TABLE IF NOT EXISTS` + 索引（SQLite 方言） |
-| 开发库重置 | 删除 `java-service/data/thinkkit.db*` 后重启 | 启动时自动执行 `db/init.sql` 重建 |
+| 建表（新业务模块） | `java-service/sql/V{version}__create_{module}_tables.sql` | 主表 + 子表 + 索引（SQLite 方言），**手工执行** |
+| 系统表基线 | `java-service/src/main/resources/db/init.sql` | 启动时自动执行，只含系统表 + 种子，不再追加业务表 |
+| 开发库重置 | 删除 `java-service/data/thinkkit.db*` 后重启 | 先重建系统表，再按顺序手工执行 `java-service/sql/V*.sql` |
 
 **命名规则**
 
-- 所有表统一追加到 `db/init.sql`，不拆补丁文件
+- 新业务模块按版本拆文件：`V{version}__create_{module}_tables.sql`；版本号取现有 `V*` 最大值 +1（空目录从 `V1` 开始）
+- 一个模块一个文件，包含该模块主表与全部子表
 - 表名/列名与实体 `@TableField` 严格一致
-- 不使用 Flyway
+- 不使用 Flyway；脚本随代码提交，由人工执行
+
+**手工执行**
+
+```powershell
+# 本地库
+db-sqlite.exe query java-service/data/thinkkit.db -f java-service/sql/V{version}__create_{module}_tables.sql
+# 或
+sqlite3 java-service/data/thinkkit.db ".read java-service/sql/V{version}__create_{module}_tables.sql"
+```
+
+执行后校验：`SELECT name FROM sqlite_master WHERE type='table' AND name='{table_name}';`
 
 ### 单据表额外字段（需要审批的单据）
 
@@ -152,9 +166,11 @@ SQLite 的 `ALTER TABLE` 能力有限（不能改列类型、不能加约束）�
 
 | 场景 | 做法 |
 |---|---|
-| 开发期 | 直接删 `data/thinkkit.db*` 重建（推荐） |
-| 生产补列 | `ALTER TABLE {table} ADD COLUMN uid TEXT DEFAULT NULL;`（仅能加列） |
-| 生产改结构 | 新建 `{table}_new` → 拷数据 → 改索引/改名（12-step） |
+| 开发期 | 删除 `data/thinkkit.db*` 后重启（重建系统表），再手工执行 `java-service/sql/V*.sql` |
+| 生产补列 | 新增一个 V* 脚本，内容为 `ALTER TABLE ... ADD COLUMN`（仅能加列），手工执行 |
+| 生产改结构 | 新增 V* 脚本：新建 `{table}_new` → 拷数据 → 改索引/改名（12-step），手工执行 |
+
+> 生产/测试的结构变更同样以**新的 V* 脚本**为准，不允许在库上临时手改而不留脚本。
 
 补齐 SCD2 列与索引（仅适用于"加列"场景）：
 

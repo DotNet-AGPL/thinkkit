@@ -247,6 +247,7 @@ public async Task<Customer> CreateAsync(CustomerManageDto.SaveDto dto)
 - **按页面命名**：`{PageName}Endpoints`（如 `CustomerManageEndpoints`、`CustomerFileManageEndpoints`）
 - 页面端点类为 `static class`，注册方法返回 `RouteGroupBuilder`；同一聚合多页时拆多个端点类，可共享同一个 AppService
 - 端点组**必须**显式声明访问规则（启动期 fail-closed 审计）：`.RequirePermission(PermissionCodes.X)` / `.RequireSelfOrPermission("userCode", X)` / `.AllowAnyAuthenticated()` / `.RequireAdminOnly()` / `.AllowAnonymous()`
+- **删除是敏感操作** 🔒：DELETE 端点必须用端点级 `.RequirePermission(PermissionCodes.{PageName}Delete)` 覆盖组级页面权限，权限码 `{aggregate}:{page}:delete` 与前端删除按钮 `v-auth` 同码
 - `AppService` 通过 lambda 参数注入（`[Scoped]` 自动注册），**不使用构造函数/字段**
 - 简单类型默认从 query/route 绑定，复杂类型默认从 JSON body 绑定；**不需要** `[FromQuery]` / `[FromBody]` / `[FromRoute]`
 - 统一返回 `Result<T>` / `Result` 后调用 `.ToApiResult()`；分页返回 `Result<PageResult<T>>`

@@ -49,7 +49,7 @@
   表名：`biz_customer`
 
 生成文件（示例）：
-  SQL 脚本：`java-service/src/main/resources/db/init.sql`（唯一入口，追加 SQLite 建表 DDL）
+  SQL 脚本：`java-service/sql/V{version}__create_{module}_tables.sql`（建表基线，手工执行）
   Entity：`com.thinkkit.sysModule.sysCustomer.domain.Customer`
   查询条件：`com.thinkkit.sysModule.sysCustomer.domain.CustomerManageQuery`（record）
   仓储接口：`com.thinkkit.sysModule.sysCustomer.domain.CustomerRepository`

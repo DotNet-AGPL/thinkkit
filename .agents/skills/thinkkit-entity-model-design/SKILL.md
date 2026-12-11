@@ -139,7 +139,7 @@ description: 基于实体模型设计文档，快速生成多实体 MD 文档。
 -- ===============================================
 -- 业务模块：{模块名}
 -- 创建时间：{创建日期}
--- 数据库：SQLite（方言与 db/init.sql 一致，幂等）
+-- 数据库：SQLite（方言与 java-service/sql/V* 一致，幂等）
 
 CREATE TABLE IF NOT EXISTS `{表名}` (
     -- 主键

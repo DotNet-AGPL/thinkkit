@@ -13,7 +13,7 @@ alwaysApply: true
 
 2. **开发 / 测试库：用户明确授权后可直接执行**
    - 本仓库开发库为 SQLite 文件：`java-service/data/thinkkit.db`（已 gitignore，可随时删除重建）
-   - 直接执行：用 `sqlite` 客户端或 JDBC；删除 `thinkkit.db*` 后重启即按 `db/init.sql` 重建
+   - 直接执行：用 `sqlite` 客户端或 JDBC；删除 `thinkkit.db*` 后重启按 `db/init.sql` 重建系统表，业务表再执行 `java-service/sql/V*.sql`
    - 需要连外部 MySQL 时（其他项目/历史库），仍走 `local-skill-tools` 的 `db-mysql.exe`
    - 执行前先 `SELECT` 确认影响范围；执行后用 `SELECT COUNT(*)` 复核
 

@@ -81,7 +81,7 @@ thinkkit/
 │   │   └── util/           # 工具类（含 SQL 解析）
 │   ├── src/main/resources/
 │   │   ├── application.yml / application-{dev,prod,test}.yml
-│   │   ├── db/init.sql     # 全量初始化（建表 + 种子 + AI 三表 + 菜单）
+│   │   ├── db/init.sql     # 系统表初始化（系统表 + 种子 + AI 三表 + 菜单）
 │   │   └── logback-spring.xml
 │   ├── wwwroot/static/     # 运行时前端托管目录（gitignore，打包/发布时写入）
 │   ├── docs/guides/        # mapstruct-usage.md
@@ -135,10 +135,12 @@ http://localhost:8080/api/swagger-ui.html
 
 ## 数据库
 
-- **SQLite 单机部署**：数据文件 `java-service/data/thinkkit.db`（已 gitignore），首次启动自动执行 `db/init.sql` 建表 + 种子（含完整菜单）
-- **重置数据库**：删除 `java-service/data/thinkkit.db*` 后重启
+- **SQLite 单机部署**：数据文件 `java-service/data/thinkkit.db`（已 gitignore），首次启动自动执行 `db/init.sql` 建**系统表 + 种子**（含完整菜单）
+- **重置数据库**：删除 `java-service/data/thinkkit.db*` 后重启（重建系统表），再按顺序手工执行 `java-service/sql/V*.sql` 补业务表
 - **路径覆盖**：环境变量 `APP_SQLITE_PATH`（生产建议设为 `/app/data/thinkkit.db` 并挂载持久卷）
-- **SQL 唯一入口**：`java-service/src/main/resources/db/init.sql`（开发期直接改它，不再维护增量补丁；上线后再引入 Flyway）
+- **SQL 基线**：
+  - 系统表 + 种子：`java-service/src/main/resources/db/init.sql`（启动自动执行，不再追加业务表）
+  - 新建业务模块：`java-service/sql/V{version}__create_{module}_tables.sql`（版本递增，**手工执行**）
 - **限制**：SQLite 单写，仅适合单实例；不支持多实例/高并发写入
 
 **API 服务**：http://localhost:8080/api
@@ -234,7 +236,7 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 - **配置**：`ai.*`（`enabled` 默认 false，dev 环境为 true；超时 / 工具上限 / 行数上限 / 历史裁剪）；Key 只存 `sys_ai_provider.api_key`
 - **授权**：手工校验 `ai:assistant` / `ai:ops` / `ai:provider`（管理员放行），菜单编码 `AI_CENTER / AI_ASSISTANT / AI_OPS / AI_PROVIDER`
 - **停止生成**：前端点「停止」会先调 `POST /ai/chat/cancel` 再断开（同步 Servlet 写 SSE 无法可靠感知断开，故不像 .NET 那样只依赖断连）
-- **建表脚本**：`java-service/src/main/resources/db/init.sql`（唯一 SQL 入口，含 AI 三表与菜单）
+- **建表脚本**：系统表在 `java-service/src/main/resources/db/init.sql`（含 AI 三表与菜单）；新业务表走 `java-service/sql/V*.sql`（手工执行）
 - **与 .NET 的已知差异**：`scope=all/asOf` 返回全部历史版本但**不含已逻辑删除**的记录（Java 用 MyBatis-Plus 逻辑删除，未为 AI 单独开旁路）
 
 ### 10. 单据审批（BillStatus）
@@ -400,7 +402,7 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 
 ## 数据库表结构
 
-> **以 `java-service/src/main/resources/db/init.sql` 为唯一准绳**（22 张表）；本节与之保持同步。
+> **系统表以 `java-service/src/main/resources/db/init.sql` 为准**（22 张表）；**新建业务模块表以 `java-service/sql/V*__create_*.sql` 为准**（手工执行）。本节与两者保持同步。
 
 ### 核心表 / 前缀
 
@@ -852,10 +854,10 @@ VITE_APP_TITLE=ThinkKit - 开发环境
 
 ## SQL 脚本
 
-唯一入口：`java-service/src/main/resources/db/init.sql`（SQLite 方言，含全部表与种子数据）。
-
-- 项目未上线：开发期直接改它；重置数据库 = 删除 `java-service/data/thinkkit.db*` 后重启
-- 上线后再引入 Flyway 做版本化迁移
+- **系统表 + 种子**：`java-service/src/main/resources/db/init.sql`（SQLite 方言，启动时自动执行；不再追加新业务表 DDL）
+- **新建业务模块**：`java-service/sql/V{version}__create_{module}_tables.sql`（版本递增、幂等，**必须手工执行**）
+- 开发库重置 = 删除 `java-service/data/thinkkit.db*` 后重启（重建系统表），再按顺序执行 `java-service/sql/V*.sql`
+- 暂不引入 Flyway；结构变更一律落成新的 V* 脚本，不临时手改
 
 ## Agent 注意事项
 
@@ -868,7 +870,7 @@ VITE_APP_TITLE=ThinkKit - 开发环境
 
 - **入口**：`dotnet-service/src/Presentation/WebApi`（`dotnet run --project src/Presentation/WebApi`）
 - **分层**：`Domain` / `Application` / `Infrastructure` / `Shared` / `Presentation`
-- **库**：SQLite（`app_data/WebApi.db`，`EnsureCreated` 自动建表），可选 PostgreSQL
+- **库**：SQLite（`app_data/WebApi.db`），可选 PostgreSQL；**建表基线为 `dotnet-service/sql/V*__create_*.sql`（手工执行）**，EF `EnsureCreated` 仅用于本地空库快速起库
 - **授权**：端点级功能权限码（`Shared/Authorization`），启动期 **fail-closed 审计**——每个 `/api` 端点必须声明访问规则
 - **AI 助手**：`Application/Ai`（只读聚合查询 + 模型通道池）；密钥只进 `appsettings.Local.json` 或 `sys_ai_provider` 表
 - **测试**：`dotnet-service/tests/UnitTest`（直接运行 `UnitTest.exe`，MTP 下 `dotnet test` 可能显示 0）

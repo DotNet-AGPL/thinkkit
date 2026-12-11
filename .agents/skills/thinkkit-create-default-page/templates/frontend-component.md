@@ -7,6 +7,11 @@
 
 > ⚠️ **主键使用 `code`**：列表选择、详情加载、更新、删除均以 `code` 为准（`selectedCodes: string[]`、`get{EntityName}ByCode`、`update{EntityName}(code, data)`、`delete{EntityName}(code)`）。
 
+> 🔒 **删除是敏感操作**：列表行的删除按钮必须带权限标识 `v-auth="'{aggregate}:{page}:delete'"`，后端 DELETE 端点校验同一权限码，**禁止裸删除**。
+> 子表弹窗内的「删除」仅移除本地行（不落库），不需要权限标识，不要与列表删除混淆。
+
+> 👁 **双击查看**：表格行双击打开同一弹窗的只读模式（标题「查看」，主表单 `:disabled`，子表控件逐个禁用并隐藏新增/删除，底部仅「关闭」）；双击「操作」列或选择列不触发。
+
 > ⭐ **单据实体（需要审批）**：列表必须有状态列与筛选；用共享组件与常量，**不要**在页面内自造状态映射。
 > ```vue
 > <el-table-column label="单据状态" width="100">
@@ -118,6 +123,7 @@
         stripe
         style="width: 100%"
         @selection-change="handleSelectionChange"
+        @row-dblclick="handleRowDblClick"
       >
         <el-table-column type="selection" width="50" />
         <el-table-column prop="name" label="名称" min-width="120" show-overflow-tooltip />
@@ -137,7 +143,7 @@
             <el-button link type="primary" @click="handleEdit(row)">
               <el-icon><Edit /></el-icon>
             </el-button>
-            <el-button link type="danger" @click="handleDelete(row)">
+            <el-button link type="danger" v-auth="'{aggregate}:{page}:delete'" @click="handleDelete(row)">
               <el-icon><Delete /></el-icon>
             </el-button>
           </template>
@@ -176,6 +182,7 @@
           ref="formRef"
           :model="formData"
           :rules="formRules"
+          :disabled="isReadonly"
           label-width="100px"
         >
           <!-- 主表字段表单 -->
@@ -256,7 +263,7 @@
             :label="sub.name"
             :name="sub.key"
           >
-            <div class="sub-table-toolbar">
+            <div v-if="!isReadonly" class="sub-table-toolbar">
               <el-button type="primary" @click="handleAddSubEntity(sub.key)">
                 <el-icon><Plus /></el-icon>新增
               </el-button>
@@ -271,25 +278,25 @@
               <!-- 示例：渠道名称列 -->
               <el-table-column label="渠道名称" min-width="150">
                 <template #default="{ row }">
-                  <el-input v-model="row.channelName" placeholder="请输入渠道名称" clearable />
+                  <el-input v-model="row.channelName" placeholder="请输入渠道名称" clearable :disabled="isReadonly" />
                 </template>
               </el-table-column>
               <!-- 示例：联系人列 -->
               <el-table-column label="联系人" min-width="100">
                 <template #default="{ row }">
-                  <el-input v-model="row.contactPerson" placeholder="请输入联系人" clearable />
+                  <el-input v-model="row.contactPerson" placeholder="请输入联系人" clearable :disabled="isReadonly" />
                 </template>
               </el-table-column>
               <!-- 示例：联系电话列 -->
               <el-table-column label="联系电话" min-width="120">
                 <template #default="{ row }">
-                  <el-input v-model="row.contactPhone" placeholder="请输入联系电话" clearable />
+                  <el-input v-model="row.contactPhone" placeholder="请输入联系电话" clearable :disabled="isReadonly" />
                 </template>
               </el-table-column>
               <!-- 示例：合作状态下拉列 -->
               <el-table-column label="合作状态" width="120">
                 <template #default="{ row }">
-                  <el-select v-model="row.cooperationStatus" placeholder="请选择" clearable style="width: 100%">
+                  <el-select v-model="row.cooperationStatus" placeholder="请选择" clearable style="width: 100%" :disabled="isReadonly">
                     <el-option label="合作中" value="1" />
                     <el-option label="已暂停" value="2" />
                     <el-option label="已终止" value="3" />
@@ -299,7 +306,7 @@
               <!-- 示例：信用评级下拉列 -->
               <el-table-column label="信用评级" width="100">
                 <template #default="{ row }">
-                  <el-select v-model="row.creditRating" placeholder="请选择" clearable style="width: 100%">
+                  <el-select v-model="row.creditRating" placeholder="请选择" clearable style="width: 100%" :disabled="isReadonly">
                     <el-option label="优" value="1" />
                     <el-option label="良" value="2" />
                     <el-option label="中" value="3" />
@@ -310,11 +317,11 @@
               <!-- 示例：是否默认开关列 -->
               <el-table-column label="默认" width="60">
                 <template #default="{ row }">
-                  <el-switch v-model="row.isDefault" />
+                  <el-switch v-model="row.isDefault" :disabled="isReadonly" />
                 </template>
               </el-table-column>
-              <!-- 操作列 -->
-              <el-table-column label="操作" width="80" fixed="right">
+              <!-- 操作列（只读查看时隐藏） -->
+              <el-table-column v-if="!isReadonly" label="操作" width="80" fixed="right">
                 <template #default="{ $index }">
                   <el-button type="danger" link @click="handleRemoveSubEntity(sub.key, $index)">
                     删除
@@ -328,10 +335,13 @@
       </div>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitLoading" @click="handleSubmit">
-          确定
-        </el-button>
+        <el-button v-if="isReadonly" @click="dialogVisible = false">关闭</el-button>
+        <template v-else>
+          <el-button @click="dialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="submitLoading" @click="handleSubmit">
+            确定
+          </el-button>
+        </template>
       </template>
     </el-dialog>
 
@@ -364,7 +374,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TableColumnCtx } from 'element-plus'
 import { Search, RefreshRight, Plus, Delete, Edit, Download, Upload, ArrowDown, Loading } from '@element-plus/icons-vue'
 import {
   get{EntityName}Page,
@@ -405,7 +415,12 @@ const {refEntity}Options = ref<{PageName}VO.{RefEntity}OptionVO[]>([])
 
 // ========== 弹窗状态 ==========
 const dialogVisible = ref(false)
-const dialogTitle = computed(() => (formData.code ? '编辑' : '新增'))
+const dialogMode = ref<'create' | 'edit' | 'view'>('create')
+const isReadonly = computed(() => dialogMode.value === 'view')
+const dialogTitle = computed(() => {
+  if (dialogMode.value === 'view') return '查看{中文名称}'
+  return dialogMode.value === 'edit' ? '编辑' : '新增'
+})
 const submitLoading = ref(false)
 const formRef = ref<FormInstance>()
 
@@ -483,7 +498,21 @@ const handleSelectionChange = (rows: {PageName}VO.PageVO[]) => {
 
 // ========== 弹窗操作 ==========
 
+/** 加载详情并打开弹窗（编辑 / 只读查看共用） */
+const openDetail = async (code: string) => {
+  try {
+    await loadOptions()
+    // 从后端加载完整数据（包含子实体）
+    const detail = await get{EntityName}ByCode(code)
+    Object.assign(formData, detail)
+    dialogVisible.value = true
+  } catch {
+    ElMessage.error('加载数据失败')
+  }
+}
+
 const handleAdd = async () => {
+  dialogMode.value = 'create'
   await loadOptions()
   Object.assign(formData, {
     code: undefined,
@@ -501,15 +530,21 @@ const handleAdd = async () => {
 }
 
 const handleEdit = async (row: {PageName}VO.PageVO) => {
-  try {
-    await loadOptions()
-    // 从后端加载完整数据（包含子实体）
-    const detail = await get{EntityName}ByCode(row.code)
-    Object.assign(formData, detail)
-    dialogVisible.value = true
-  } catch (error) {
-    ElMessage.error('加载数据失败')
-  }
+  dialogMode.value = 'edit'
+  await openDetail(row.code)
+}
+
+// ========== 双击查看（只读） ==========
+
+const handleRowDblClick = async (
+  row: {PageName}VO.PageVO,
+  column: TableColumnCtx<{PageName}VO.PageVO>
+) => {
+  // 跳过选择列（无 label）与「操作」列，避免误开查看弹窗
+  const label = String(column?.label ?? '')
+  if (!label || label === '操作') return
+  dialogMode.value = 'view'
+  await openDetail(row.code)
 }
 
 // ========== 多子实体操作（通用方法，支持 0/1/N 个子实体） ==========
@@ -530,6 +565,7 @@ const handleRemoveSubEntity = (entityKey: string, index: number) => {
 }
 
 const handleSubmit = async () => {
+  if (isReadonly.value) return
   const valid = await formRef.value?.validate()
   if (!valid) return
 
