@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Routing;
 using Presentation.Endpoints.Ai;
 using Presentation.Endpoints.Audit;
 using Presentation.Endpoints.BI;
+using Presentation.Endpoints.Data;
 using Presentation.Endpoints.Identity;
 using Presentation.Endpoints.Notice;
 using Presentation.Endpoints.Permission;
@@ -32,6 +33,7 @@ public static class ApiEndpoints
         api.MapNoticeEndpoints();
         api.MapPermissionEndpoints();
         api.MapBiEndpoints();
+        api.MapDataEndpoints();
         api.MapAiEndpoints();
 
         return app;

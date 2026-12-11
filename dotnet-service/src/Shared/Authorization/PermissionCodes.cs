@@ -45,6 +45,9 @@ public static class PermissionCodes
     /// <summary>BI 报表查看</summary>
     public const string BiReportView = "bi:report:view";
 
+    /// <summary>数据管理（表浏览 / SQL 查询）</summary>
+    public const string Data = "sys:data";
+
 
     /// <summary>业务文件</summary>
     public const string FileBusiness = "file:business";
@@ -74,4 +77,7 @@ public static class PermissionCodes
 
     /// <summary>强制下线（登录日志 / 在线用户）</summary>
     public const string ForceLogout = "log:force-logout";
+
+    /// <summary>数据管理 - 执行写操作（INSERT / UPDATE / DELETE，危险）</summary>
+    public const string DataWrite = "sys:data:write";
 }

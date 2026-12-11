@@ -51,7 +51,7 @@ thinkkit/
 │   │   │   ├── file/       # BusinessFileManage / PersonalFileManage
 │   │   │   ├── home/       # Home + components/{HomeHero,NoticeBoard,NoticeAllDialog,SystemInfoCard,LoginInfoCard}
 │   │   │   ├── sysModule/  # audit/ bi_report/ common/ config/ menu/ monitor/
-│   │   │   │               # notice/ system/ test/
+│   │   │   │               # notice/ system/
 │   │   │   ├── Home.vue / Login.vue / 403.vue / 404.vue
 │   │   ├── App.vue         # 根组件
 │   │   ├── bootstrap.ts    # 装配 Pinia / 路由 / ElementPlus / 图标 / 指令
@@ -249,6 +249,19 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 - **规范**：[单据审批规范](./docs/单据审批规范.md)
 - **未实现**：审批记录表与 `ApprovalService`（有单据接入时再上）
 
+### 11. 数据管理（表浏览 + SQL 操作台）
+
+系统管理下的轻量 DBeaver（Java / .NET 双端已实现）：
+
+- **页面**：系统管理 → 数据管理（`sys/DataManage`）；两个页签：表浏览 / SQL 操作台
+- **后端模块**：`Domain/Data` · `Application/Data` · `Infrastructure/Persistence/Repositories/Data` · `Endpoints/Data`（.NET）；`sysModule/sysData`（Java）
+- **权限码**：`sys:data`（浏览/查询）、`sys:data:write`（写操作，按钮级菜单 `SYS_DATA_WRITE`）
+- **固定策略（无配置开关）**：单语句、DDL 拒绝、UPDATE/DELETE 必带 WHERE、写前 `VACUUM INTO` 备份（保留 10 份）、30s 超时、查询上限 1000 行、每次执行落 `sys_data_query_log`
+- **敏感列**：`password* / api_key / secret / token / securitystamp`（忽略大小写与下划线）显示为 `******`
+- **拉链表**：默认只看 `valid_to IS NULL`，可切"含历史版本"；直接写绕过「关旧开新」，前端警告 + 后端记日志
+- **仅 SQLite**：PostgreSQL 需另实现 `IDbIntrospector`
+- **文档**：[数据管理](./docs/数据管理.md)
+
 ## API 端点
 
 ### 认证相关
@@ -344,6 +357,17 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 | PUT | /api/operation-config/{id} | 更新操作配置 | 是 |
 | DELETE | /api/operation-config/{id} | 删除操作配置 | 是 |
 
+### 数据管理（Java / .NET）
+
+| 方法 | 端点 | 描述 | 权限 |
+|------|------|------|------|
+| GET | /api/data/tables | 表列表 | sys:data |
+| GET | /api/data/tables/{tableName} | 表详情（列 / 索引 / DDL） | sys:data |
+| GET | /api/data/tables/{tableName}/rows | 分页行数据 | sys:data |
+| POST | /api/data/query | 执行查询（仅 SELECT / WITH） | sys:data |
+| POST | /api/data/execute | 执行增删改（需 confirm） | sys:data:write |
+| GET | /api/data/history | 执行历史 | sys:data |
+
 ### 文件管理
 
 | 方法 | 端点 | 描述 | 认证 |
@@ -417,6 +441,7 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 |------|------|
 | sys_entity_meta | 实体元数据 |
 | sys_operation_config | 操作配置表 |
+| sys_data_query_log | 数据管理执行日志（SQL 操作台审计，只增不改） |
 
 ### BI 报表表
 

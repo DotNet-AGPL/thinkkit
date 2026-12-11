@@ -2,6 +2,7 @@ using Domain.Identity.Aggregates.UserAggregate;
 using Infrastructure.Persistence.EntityConfigurations.Audit;
 using Infrastructure.Persistence.EntityConfigurations.Ai;
 using Infrastructure.Persistence.EntityConfigurations.BI;
+using Infrastructure.Persistence.EntityConfigurations.Data;
 using Infrastructure.Persistence.EntityConfigurations.Identity;
 using Infrastructure.Persistence.EntityConfigurations.Notice;
 using Infrastructure.Persistence.EntityConfigurations.Permission;
@@ -29,6 +30,7 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<long>, long>
             .ApplyAuditConfigurations()
             .ApplyAiConfigurations()
             .ApplyBiConfigurations()
+            .ApplyDataConfigurations()
             .ApplyIdentityConfigurations()
             .ApplyNoticeConfigurations()
             .ApplyPermissionConfigurations()

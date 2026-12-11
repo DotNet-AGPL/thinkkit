@@ -1,5 +1,11 @@
 export default [
   {
+    path: 'DataManage',
+    name: 'DataManage',
+    component: () => import('@/views/sysModule/data/DataManage.vue'),
+    meta: { title: '数据管理', icon: 'Coin', requiresAuth: true }
+  },
+  {
     path: 'DepartmentManage',
     name: 'DepartmentManage',
     component: () => import('@/views/sysModule/system/DepartmentManage.vue'),

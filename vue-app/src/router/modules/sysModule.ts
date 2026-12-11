@@ -5,7 +5,6 @@ import configRoutes from './sysModule/config'
 import biReportRoutes from './sysModule/bi_report'
 import monitorRoutes from './sysModule/monitor'
 import noticeRoutes from './sysModule/notice'
-import testRoutes from './sysModule/test'
 
 export default [
   {
@@ -18,8 +17,7 @@ export default [
       ...configRoutes,
       ...biReportRoutes,
       ...monitorRoutes,
-      ...noticeRoutes,
-      ...testRoutes
+      ...noticeRoutes
     ]
   }
 ]

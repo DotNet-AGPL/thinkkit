@@ -176,6 +176,9 @@ using (var scope = app.Services.CreateScope())
 
     // 确保数据库已创建
     dbContext.Database.EnsureCreated();
+
+    // 数据管理日志表：EnsureCreated 只在库不存在时建表，老库需要幂等补表
+    await SeedData.EnsureDataSchemaAsync(dbContext);
 }
 
 // 配置中间件管道
@@ -279,6 +282,8 @@ static class SeedData
         await SeedDataAsync(userManager);
         await SeedMenusAsync(dbContext);
         await NormalizeMenuPathsAsync(dbContext);
+        await RemoveObsoleteMenusAsync(dbContext);
+        await EnsureDataMenusAsync(dbContext);
         await SyncMenuPermissionsAsync(dbContext);
         await SeedEntityMetaAsync(dbContext);
     }
@@ -336,7 +341,6 @@ static class SeedData
         new Menu { Code = "LOG_AUDIT", Name = "日志审计", ParentCode = "", MenuType = Menu.MenuTypeEnum.DIRECTORY, Path = "", Icon = "Document", Sort = 2, Status = true },
         new Menu { Code = "CONFIG", Name = "配置管理", ParentCode = "", MenuType = Menu.MenuTypeEnum.DIRECTORY, Path = "", Icon = "Setting", Sort = 3, Status = true },
         new Menu { Code = "BI_REPORT", Name = "BI报表", ParentCode = "", MenuType = Menu.MenuTypeEnum.DIRECTORY, Path = "", Icon = "DataAnalysis", Sort = 4, Status = true },
-        new Menu { Code = "TEST", Name = "测试", ParentCode = "", MenuType = Menu.MenuTypeEnum.DIRECTORY, Path = "", Icon = "Tools", Sort = 5, Status = true },
         new Menu { Code = "FILE", Name = "文件管理", ParentCode = "", MenuType = Menu.MenuTypeEnum.DIRECTORY, Path = "", Icon = "Folder", Sort = 8, Status = true },
         new Menu { Code = "AI_CENTER", Name = "智能中心", ParentCode = "", MenuType = Menu.MenuTypeEnum.DIRECTORY, Path = "", Icon = "MagicStick", Sort = 9, Status = true }
     };
@@ -350,6 +354,7 @@ static class SeedData
         new Menu { Code = "SYS_PERM_MANAGE", Name = "权限管理", ParentCode = "SYSTEM", MenuType = Menu.MenuTypeEnum.MENU, Path = "sys/PermissionManage", Icon = "Lock", Sort = 3, Status = true },
         new Menu { Code = "SYS_MENU_MANAGE", Name = "菜单管理", ParentCode = "SYSTEM", MenuType = Menu.MenuTypeEnum.MENU, Path = "sys/MenuManage", Icon = "Menu", Sort = 4, Status = true },
         new Menu { Code = "SYS_NOTICE", Name = "系统公告", ParentCode = "SYSTEM", MenuType = Menu.MenuTypeEnum.MENU, Path = "sys/NoticeManage", Icon = "Bell", Sort = 5, Status = true },
+        new Menu { Code = "SYS_DATA_MANAGE", Name = "数据管理", ParentCode = "SYSTEM", MenuType = Menu.MenuTypeEnum.MENU, Path = "sys/DataManage", Icon = "Coin", Sort = 6, Status = true },
 
         // 日志审计
         new Menu { Code = "LOG_LOGIN", Name = "登录日志", ParentCode = "LOG_AUDIT", MenuType = Menu.MenuTypeEnum.MENU, Path = "sys/LoginHistoryManage", Icon = "Clock", Sort = 1, Status = true },
@@ -363,9 +368,6 @@ static class SeedData
         // BI报表
         new Menu { Code = "BI_CONFIG", Name = "BI报表配置", ParentCode = "BI_REPORT", MenuType = Menu.MenuTypeEnum.MENU, Path = "sys/BiReportManage", Icon = "DataAnalysis", Sort = 1, Status = true },
         new Menu { Code = "BI_VIEW", Name = "BI报表查看", ParentCode = "BI_REPORT", MenuType = Menu.MenuTypeEnum.MENU, Path = "sys/BiReportView", Icon = "DataAnalysis", Sort = 2, Status = true },
-
-        // 测试
-        new Menu { Code = "TEST_UPLOAD", Name = "文件上传测试", ParentCode = "TEST", MenuType = Menu.MenuTypeEnum.MENU, Path = "sys/FileUploadTest", Icon = "Upload", Sort = 1, Status = true },
 
         // 文件管理
         new Menu { Code = "FILE_BUSINESS", Name = "业务文件", ParentCode = "FILE", MenuType = Menu.MenuTypeEnum.MENU, Path = "file/BusinessFileManage", Icon = "Document", Sort = 1, Status = true },
@@ -403,6 +405,7 @@ static class SeedData
         ["SYS_PERM_MANAGE"] = PermissionCodes.Permission,
         ["SYS_MENU_MANAGE"] = PermissionCodes.Menu,
         ["SYS_NOTICE"] = PermissionCodes.Notice,
+        ["SYS_DATA_MANAGE"] = PermissionCodes.Data,
         ["LOG_LOGIN"] = PermissionCodes.LogLogin,
         ["LOG_OPERATION"] = PermissionCodes.LogOperation,
         ["LOG_ONLINE"] = PermissionCodes.LogOnline,
@@ -423,7 +426,8 @@ static class SeedData
         new Menu { Code = "SYS_USER_RESET_PWD", Name = "重置密码", ParentCode = "SYS_USER_MANAGE", MenuType = Menu.MenuTypeEnum.BUTTON, Sort = 1, Status = true, Permission = PermissionCodes.UserResetPassword },
         new Menu { Code = "SYS_USER_DELETE", Name = "删除用户", ParentCode = "SYS_USER_MANAGE", MenuType = Menu.MenuTypeEnum.BUTTON, Sort = 2, Status = true, Permission = PermissionCodes.UserDelete },
         new Menu { Code = "SYS_PERM_ASSIGN", Name = "分配权限", ParentCode = "SYS_PERM_MANAGE", MenuType = Menu.MenuTypeEnum.BUTTON, Sort = 1, Status = true, Permission = PermissionCodes.PermissionAssign },
-        new Menu { Code = "LOG_FORCE_LOGOUT", Name = "强制下线", ParentCode = "LOG_LOGIN", MenuType = Menu.MenuTypeEnum.BUTTON, Sort = 1, Status = true, Permission = PermissionCodes.ForceLogout }
+        new Menu { Code = "LOG_FORCE_LOGOUT", Name = "强制下线", ParentCode = "LOG_LOGIN", MenuType = Menu.MenuTypeEnum.BUTTON, Sort = 1, Status = true, Permission = PermissionCodes.ForceLogout },
+        new Menu { Code = "SYS_DATA_WRITE", Name = "执行写操作", ParentCode = "SYS_DATA_MANAGE", MenuType = Menu.MenuTypeEnum.BUTTON, Sort = 1, Status = true, Permission = PermissionCodes.DataWrite }
     ];
 
     /// <summary>
@@ -499,6 +503,119 @@ static class SeedData
 
         await dbContext.SaveChangesAsync();
         Console.WriteLine($"菜单路径规范化完成（{menus.Count} 条）");
+    }
+
+    /// <summary>
+    /// 已下线的菜单与页面：物理删除（连同历史版本、角色授权引用），不留残余。
+    /// <para>「测试 / 文件上传测试」已下线，前端页面与路由同步移除。</para>
+    /// </summary>
+    static async Task RemoveObsoleteMenusAsync(AppDbContext? dbContext)
+    {
+        if (dbContext == default)
+            return;
+
+        try
+        {
+            var roleMenu = await dbContext.Database.ExecuteSqlRawAsync(
+                "DELETE FROM sys_role_menu WHERE menu_code IN ('TEST','TEST_UPLOAD');");
+            var menus = await dbContext.Database.ExecuteSqlRawAsync(
+                "DELETE FROM sys_menus WHERE code IN ('TEST','TEST_UPLOAD');");
+
+            if (roleMenu + menus > 0)
+                Console.WriteLine($"已清理下线菜单：角色引用 {roleMenu} 条，菜单 {menus} 条");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"清理下线菜单失败（不影响启动）：{ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 数据管理菜单：SeedMenusAsync 在"库里已有菜单"时直接返回，MenuButtons 只补按钮，
+    /// 所以 MENU 级新菜单必须单独幂等补齐（老库升级用）。
+    /// </summary>
+    static async Task EnsureDataMenusAsync(AppDbContext? dbContext)
+    {
+        if (dbContext == default)
+            return;
+
+        var existingCodes = await dbContext.Set<Menu>().Current()
+            .IgnoreQueryFilters()
+            .Select(m => m.Code)
+            .ToListAsync();
+
+        if (existingCodes.Contains("SYS_DATA_MANAGE"))
+            return;
+
+        var now = DateTime.Now;
+        dbContext.Set<Menu>().Add(new Menu
+        {
+            Code = "SYS_DATA_MANAGE",
+            Name = "数据管理",
+            ParentCode = "SYSTEM",
+            MenuType = Menu.MenuTypeEnum.MENU,
+            Path = "sys/DataManage",
+            Icon = "Coin",
+            Sort = 6,
+            Status = true,
+            Permission = PermissionCodes.Data,
+            CreateTime = now,
+            UpdateTime = now
+        });
+
+        await dbContext.SaveChangesAsync();
+        Console.WriteLine("数据管理菜单已补齐");
+    }
+
+    /// <summary>
+    /// 数据管理执行日志表：<c>EnsureCreated</c> 只在数据库不存在时建表，
+    /// 已有库不会自动加表，这里用幂等 DDL 兜底（与 EF 映射保持一致）。
+    /// </summary>
+    public static async Task EnsureDataSchemaAsync(AppDbContext? dbContext)
+    {
+        if (dbContext == default || !dbContext.Database.IsSqlite())
+            return;
+
+        try
+        {
+            await dbContext.Database.ExecuteSqlRawAsync("""
+                CREATE TABLE IF NOT EXISTS sys_data_query_log (
+                    id INTEGER NOT NULL CONSTRAINT PK_sys_data_query_log PRIMARY KEY AUTOINCREMENT,
+                    code TEXT NULL,
+                    operator_code TEXT NULL,
+                    operator_name TEXT NULL,
+                    sql_text TEXT NULL,
+                    statement_type TEXT NULL,
+                    target_table TEXT NULL,
+                    affected_rows INTEGER NOT NULL DEFAULT 0,
+                    duration_ms INTEGER NOT NULL DEFAULT 0,
+                    success INTEGER NOT NULL DEFAULT 0,
+                    error_message TEXT NULL,
+                    ip_address TEXT NULL,
+                    is_scd2_table INTEGER NOT NULL DEFAULT 0,
+                    create_time TEXT NULL,
+                    update_time TEXT NULL,
+                    deleted INTEGER NOT NULL DEFAULT 0,
+                    create_by_code TEXT NULL,
+                    update_by_code TEXT NULL,
+                    remark TEXT NULL,
+                    uid TEXT NOT NULL,
+                    valid_from TEXT NOT NULL,
+                    valid_to TEXT NULL
+                );
+                """);
+
+            await dbContext.Database.ExecuteSqlRawAsync(
+                "CREATE INDEX IF NOT EXISTS ix_sys_data_query_log_create_time ON sys_data_query_log (create_time);");
+            await dbContext.Database.ExecuteSqlRawAsync(
+                "CREATE INDEX IF NOT EXISTS ix_sys_data_query_log_operator ON sys_data_query_log (operator_code);");
+            await dbContext.Database.ExecuteSqlRawAsync(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_sys_data_query_log_uid_open ON sys_data_query_log (uid) WHERE valid_to IS NULL;");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"数据管理日志表初始化失败（不影响启动）：{ex.Message}");
+        }
     }
 
     /// <summary>实体元数据同步（反射 EF 模型）</summary>

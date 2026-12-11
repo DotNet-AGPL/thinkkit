@@ -632,6 +632,36 @@ CREATE INDEX IF NOT EXISTS idx_sys_notice_publish_time ON sys_notice (publish_ti
 CREATE INDEX IF NOT EXISTS idx_biz_file_code ON biz_file (code);
 CREATE INDEX IF NOT EXISTS idx_personal_file_code ON personal_file (code);
 
+-- ---------------------------- sys_data_query_log ----------------------------
+CREATE TABLE IF NOT EXISTS sys_data_query_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    operator_code TEXT DEFAULT NULL,
+    operator_name TEXT DEFAULT NULL,
+    sql_text TEXT DEFAULT NULL,
+    statement_type TEXT DEFAULT NULL,
+    target_table TEXT DEFAULT NULL,
+    affected_rows INTEGER DEFAULT 0,
+    duration_ms INTEGER DEFAULT 0,
+    success INTEGER DEFAULT 0,
+    error_message TEXT DEFAULT NULL,
+    ip_address TEXT DEFAULT NULL,
+    is_scd2_table INTEGER DEFAULT 0,
+    code TEXT DEFAULT NULL,
+    create_time TEXT DEFAULT NULL,
+    update_time TEXT DEFAULT NULL,
+    deleted INTEGER DEFAULT 0,
+    create_by_code TEXT DEFAULT NULL,
+    update_by_code TEXT DEFAULT NULL,
+    uid TEXT DEFAULT NULL,
+    valid_from TEXT DEFAULT NULL,
+    valid_to TEXT DEFAULT NULL,
+    remark TEXT DEFAULT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_sys_data_query_log_uid_open ON sys_data_query_log (uid) WHERE valid_to IS NULL;
+CREATE INDEX IF NOT EXISTS ix_sys_data_query_log_create_time ON sys_data_query_log (create_time);
+CREATE INDEX IF NOT EXISTS ix_sys_data_query_log_operator ON sys_data_query_log (operator_code);
+
 -- ==================== 基础数据（与 .NET SeedData 对齐：仅 admin 用户） ====================
 INSERT INTO sys_user (username, password_hash, email, phone_number, nickname, gender, status, is_admin, is_init_pwd, remarks, code, uid, valid_from, create_time, update_time, deleted)
 SELECT 'admin', '$2a$10$F7syj.J76zRNC9sQ21RfN.XDibJitUedty1iGLPXaw160OGBT7ohq', 'admin@com', '13800138000', '系统管理员', 'MALE', 'ENABLED', 1, 0, NULL, 'ADMIN001', lower(hex(randomblob(16))), '2022-04-11 16:01:05', '2022-04-11 16:01:05', '2022-04-11 16:01:05', 0
@@ -646,7 +676,6 @@ FROM (
   UNION ALL SELECT 'LOG_AUDIT', '日志审计', '', 'DIRECTORY', 2, '', 'Document', NULL
   UNION ALL SELECT 'CONFIG', '配置管理', '', 'DIRECTORY', 3, '', 'Setting', NULL
   UNION ALL SELECT 'BI_REPORT', 'BI报表', '', 'DIRECTORY', 4, '', 'DataAnalysis', NULL
-  UNION ALL SELECT 'TEST', '测试', '', 'DIRECTORY', 5, '', 'Tools', NULL
   UNION ALL SELECT 'FILE', '文件管理', '', 'DIRECTORY', 8, '', 'Folder', NULL
   UNION ALL SELECT 'AI_CENTER', '智能中心', '', 'DIRECTORY', 9, '', 'MagicStick', NULL
   UNION ALL SELECT 'SYS_USER_MANAGE', '用户管理', 'SYSTEM', 'MENU', 1, 'sys/SysUserManagement', 'UserFilled', 'sys:user'
@@ -654,6 +683,7 @@ FROM (
   UNION ALL SELECT 'SYS_PERM_MANAGE', '权限管理', 'SYSTEM', 'MENU', 3, 'sys/PermissionManage', 'Lock', 'sys:permission'
   UNION ALL SELECT 'SYS_MENU_MANAGE', '菜单管理', 'SYSTEM', 'MENU', 4, 'sys/MenuManage', 'Menu', 'sys:menu'
   UNION ALL SELECT 'SYS_NOTICE', '系统公告', 'SYSTEM', 'MENU', 5, 'sys/NoticeManage', 'Bell', 'sys:notice'
+  UNION ALL SELECT 'SYS_DATA_MANAGE', '数据管理', 'SYSTEM', 'MENU', 6, 'sys/DataManage', 'Coin', 'sys:data'
   UNION ALL SELECT 'LOG_LOGIN', '登录日志', 'LOG_AUDIT', 'MENU', 1, 'sys/LoginHistoryManage', 'Clock', 'log:login'
   UNION ALL SELECT 'LOG_OPERATION', '操作记录查询', 'LOG_AUDIT', 'MENU', 2, 'sys/OperationLogManage', 'Document', 'log:operation'
   UNION ALL SELECT 'LOG_ONLINE', '在线用户', 'LOG_AUDIT', 'MENU', 3, 'sys/OnlineUserManage', 'User', 'log:online'
@@ -661,7 +691,6 @@ FROM (
   UNION ALL SELECT 'CFG_OPERATION', '操作记录配置', 'CONFIG', 'MENU', 2, 'sys/OperationConfigManage', 'Lock', 'cfg:operation'
   UNION ALL SELECT 'BI_CONFIG', 'BI报表配置', 'BI_REPORT', 'MENU', 1, 'sys/BiReportManage', 'DataAnalysis', 'bi:report:config'
   UNION ALL SELECT 'BI_VIEW', 'BI报表查看', 'BI_REPORT', 'MENU', 2, 'sys/BiReportView', 'DataAnalysis', 'bi:report:view'
-  UNION ALL SELECT 'TEST_UPLOAD', '文件上传测试', 'TEST', 'MENU', 1, 'sys/FileUploadTest', 'Upload', NULL
   UNION ALL SELECT 'FILE_BUSINESS', '业务文件', 'FILE', 'MENU', 1, 'file/BusinessFileManage', 'Document', 'file:business'
   UNION ALL SELECT 'FILE_PERSONAL', '个人文件', 'FILE', 'MENU', 2, 'file/PersonalFileManage', 'FolderOpened', 'file:personal'
   UNION ALL SELECT 'AI_ASSISTANT', '智能助手', 'AI_CENTER', 'MENU', 1, 'ai/AiAssistant', 'ChatDotRound', 'ai:assistant'
@@ -671,6 +700,7 @@ FROM (
   UNION ALL SELECT 'SYS_USER_DELETE', '删除用户', 'SYS_USER_MANAGE', 'BUTTON', 2, NULL, NULL, 'sys:user:delete'
   UNION ALL SELECT 'SYS_PERM_ASSIGN', '分配权限', 'SYS_PERM_MANAGE', 'BUTTON', 1, NULL, NULL, 'sys:permission:assign'
   UNION ALL SELECT 'LOG_FORCE_LOGOUT', '强制下线', 'LOG_LOGIN', 'BUTTON', 1, NULL, NULL, 'log:force-logout'
+  UNION ALL SELECT 'SYS_DATA_WRITE', '执行写操作', 'SYS_DATA_MANAGE', 'BUTTON', 1, NULL, NULL, 'sys:data:write'
 ) m
 WHERE NOT EXISTS (SELECT 1 FROM sys_menus x WHERE x.code = m.code AND x.valid_to IS NULL AND x.deleted = 0);
 -- 按 .NET PermissionCodes 幂等纠正菜单权限码（历史库可能存有旧命名，如 system:user:reset-pwd）
@@ -679,6 +709,8 @@ UPDATE sys_menus SET permission = 'sys:dept',             update_time = datetime
 UPDATE sys_menus SET permission = 'sys:permission',       update_time = datetime('now','localtime') WHERE code = 'SYS_PERM_MANAGE'      AND (permission IS NULL OR permission <> 'sys:permission');
 UPDATE sys_menus SET permission = 'sys:menu',             update_time = datetime('now','localtime') WHERE code = 'SYS_MENU_MANAGE'      AND (permission IS NULL OR permission <> 'sys:menu');
 UPDATE sys_menus SET permission = 'sys:notice',           update_time = datetime('now','localtime') WHERE code = 'SYS_NOTICE'           AND (permission IS NULL OR permission <> 'sys:notice');
+UPDATE sys_menus SET permission = 'sys:data',             update_time = datetime('now','localtime') WHERE code = 'SYS_DATA_MANAGE'      AND (permission IS NULL OR permission <> 'sys:data');
+UPDATE sys_menus SET permission = 'sys:data:write',       update_time = datetime('now','localtime') WHERE code = 'SYS_DATA_WRITE'       AND (permission IS NULL OR permission <> 'sys:data:write');
 UPDATE sys_menus SET permission = 'log:login',            update_time = datetime('now','localtime') WHERE code = 'LOG_LOGIN'            AND (permission IS NULL OR permission <> 'log:login');
 UPDATE sys_menus SET permission = 'log:operation',        update_time = datetime('now','localtime') WHERE code = 'LOG_OPERATION'        AND (permission IS NULL OR permission <> 'log:operation');
 UPDATE sys_menus SET permission = 'log:online',           update_time = datetime('now','localtime') WHERE code = 'LOG_ONLINE'           AND (permission IS NULL OR permission <> 'log:online');

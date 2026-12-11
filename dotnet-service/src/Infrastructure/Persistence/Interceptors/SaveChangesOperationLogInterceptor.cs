@@ -24,7 +24,7 @@ public class SaveChangesOperationLogInterceptor : SaveChangesInterceptor
 
     private static readonly HashSet<string> SkipTables = new(StringComparer.OrdinalIgnoreCase)
     {
-        "sys_operation_log", "sys_operation_log_detail"
+        "sys_operation_log", "sys_operation_log_detail", "sys_data_query_log"
     };
 
     private const string InterceptConfigCacheKey = "oplog:intercept-configs";
