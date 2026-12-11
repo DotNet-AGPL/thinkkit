@@ -63,7 +63,7 @@ const emit = defineEmits<{
 
 const router = useRouter()
 
-// 用户名
+// 显示名（优先昵称）
 const username = ref('用户')
 
 // 头像文字（只显示第一个字）
@@ -81,7 +81,7 @@ onMounted(async () => {
   if (userInfoStr) {
     try {
       const userInfo = JSON.parse(userInfoStr)
-      username.value = userInfo.username || userInfo.nickname || userInfo.code || '用户'
+      username.value = userInfo.nickname || userInfo.username || userInfo.code || '用户'
     } catch {
       username.value = '用户'
     }

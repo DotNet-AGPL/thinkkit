@@ -98,6 +98,8 @@ public class UserRepositoryImpl extends BaseRepositoryImpl<User, UserMapper> imp
         if (StringUtils.isNotBlank(query.keyword())) {
             wrapper.and(w -> w.like(User::getUsername, query.keyword())
                     .or()
+                    .like(User::getNickname, query.keyword())
+                    .or()
                     .like(User::getCode, query.keyword())
                     .or()
                     .like(User::getPhone, query.keyword()));

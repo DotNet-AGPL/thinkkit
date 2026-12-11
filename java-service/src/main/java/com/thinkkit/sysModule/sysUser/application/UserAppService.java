@@ -288,7 +288,7 @@ public class UserAppService {
      * 
      * @param page 页码
      * @param size 每页大小
-     * @param keyword 关键词（搜索用户名、账号、手机号）
+     * @param keyword 关键词（搜索用户名、昵称、账号、手机号）
      * @param deptCode 部门编码筛选（包含子部门）
      * @param status 状态筛选
      * @return 分页结果

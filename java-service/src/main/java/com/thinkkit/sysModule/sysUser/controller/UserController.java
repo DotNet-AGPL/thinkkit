@@ -111,7 +111,7 @@ public class UserController {
             @RequestParam(defaultValue = "1") int page,
             @Parameter(description = "每页大小", example = "10")
             @RequestParam(defaultValue = "10") int size,
-            @Parameter(description = "关键词（搜索用户名、账号、手机号）")
+            @Parameter(description = "关键词（搜索用户名、昵称、账号、手机号）")
             @RequestParam(required = false) String keyword,
             @Parameter(description = "部门编码筛选（包含该部门及其所有子部门下的用户）")
             @RequestParam(required = false) String deptCode,

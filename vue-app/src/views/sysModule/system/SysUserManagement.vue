@@ -8,20 +8,9 @@
               <label>关键词</label>
               <el-input
                 v-model="queryParams.keyword"
-                placeholder="搜索用户名/编码/手机号"
+                placeholder="搜索用户名/昵称/编码/手机号"
                 clearable
               />
-            </div>
-            <div class="search-item">
-              <label>状态</label>
-              <el-select
-                v-model="queryParams.status"
-                placeholder="请选择"
-                clearable
-              >
-                <el-option label="启用" value="ENABLED" />
-                <el-option label="禁用" value="DISABLED" />
-              </el-select>
             </div>
             <div class="search-item">
               <label>部门</label>
@@ -36,6 +25,17 @@
                 :render-after-expand="false"
                 style="width: 200px"
               />
+            </div>
+            <div class="search-item">
+              <label>状态</label>
+              <el-select
+                v-model="queryParams.status"
+                placeholder="请选择"
+                clearable
+              >
+                <el-option label="启用" value="ENABLED" />
+                <el-option label="禁用" value="DISABLED" />
+              </el-select>
             </div>
           </div>
           <div class="search-form-actions">
@@ -82,6 +82,7 @@
         <el-table-column type="selection" width="50" />
         <el-table-column prop="code" label="编码" min-width="120" show-overflow-tooltip />
         <el-table-column prop="username" label="用户名" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="nickname" label="昵称" min-width="120" show-overflow-tooltip />
         <el-table-column prop="departmentName" label="部门" min-width="140" show-overflow-tooltip />
         <el-table-column prop="phone" label="手机号" min-width="120" />
         <el-table-column prop="email" label="邮箱" min-width="160" show-overflow-tooltip />

@@ -44,7 +44,10 @@ public class UserAppService
 
         if (!string.IsNullOrEmpty(keyword))
         {
-            query = query.Where(u => u.UserName!.Contains(keyword) || u.Nickname!.Contains(keyword) || u.Code.Contains(keyword));
+            query = query.Where(u => u.UserName!.Contains(keyword)
+                || u.Nickname!.Contains(keyword)
+                || u.Code.Contains(keyword)
+                || u.PhoneNumber!.Contains(keyword));
         }
 
         if (status.ParseOrNull<User.StatusEnum>() is { } statusEnum)
