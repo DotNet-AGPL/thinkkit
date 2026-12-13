@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Domain.Common;
-
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.Options;
+
 namespace Presentation.Middleware;
 
 /// <summary>全局异常处理中间件</summary>
@@ -9,11 +11,17 @@ public class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<ExceptionHandlingMiddleware> _logger;
+    private readonly JsonSerializerOptions _jsonOptions;
 
-    public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
+    public ExceptionHandlingMiddleware(
+        RequestDelegate next,
+        ILogger<ExceptionHandlingMiddleware> logger,
+        IOptions<JsonOptions> jsonOptions)
     {
         _next = next;
         _logger = logger;
+        // 复用全局 JSON 配置（camelCase / 自定义转换器），避免每次异常新建 options
+        _jsonOptions = jsonOptions.Value.SerializerOptions;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -64,7 +72,7 @@ public class ExceptionHandlingMiddleware
         }
     }
 
-    private static async Task HandleExceptionAsync(HttpContext context, Exception exception)
+    private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         var result = exception switch
         {
@@ -95,11 +103,6 @@ public class ExceptionHandlingMiddleware
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = result.Code;
 
-        var jsonOptions = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        };
-
-        await context.Response.WriteAsync(JsonSerializer.Serialize(result, jsonOptions));
+        await context.Response.WriteAsync(JsonSerializer.Serialize(result, _jsonOptions));
     }
 }

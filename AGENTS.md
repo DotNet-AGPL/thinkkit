@@ -258,10 +258,11 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 - **页面**：系统管理 → 数据管理（`sys/DataManage`）；两个页签：表浏览 / SQL 操作台
 - **后端模块**：`Domain/Data` · `Application/Data` · `Infrastructure/Persistence/Repositories/Data` · `Endpoints/Data`（.NET）；`sysModule/sysData`（Java）
 - **权限码**：`sys:data`（浏览/查询）、`sys:data:write`（写操作，按钮级菜单 `SYS_DATA_WRITE`）
-- **固定策略（无配置开关）**：单语句、DDL 拒绝、UPDATE/DELETE 必带 WHERE、写前 `VACUUM INTO` 备份（保留 10 份）、30s 超时、查询上限 1000 行、每次执行落 `sys_data_query_log`
+- **固定策略（无配置开关）**：单语句、DDL 拒绝、UPDATE/DELETE 必带 WHERE、写前自动备份（保留 10 份）、30s 超时、查询上限 1000 行、每次执行落 `sys_data_query_log`
 - **敏感列**：`password* / api_key / secret / token / securitystamp`（忽略大小写与下划线）显示为 `******`
 - **拉链表**：默认只看 `valid_to IS NULL`，可切"含历史版本"；直接写绕过「关旧开新」，前端警告 + 后端记日志
-- **仅 SQLite**：PostgreSQL 需另实现 `IDbIntrospector`
+- **数据库支持**：.NET 支持 SQLite 与 PostgreSQL（按 `Database:Provider` 分派自省/备份：SQLite 走 `sqlite_master`+`PRAGMA`+`VACUUM INTO`；PG 走 `information_schema`+`pg_catalog`+ 目标表快照到 `data_admin_backup` schema）；Java 端目前仅 SQLite
+- **升级策略**：不保留老库迁移（无 Migrations、无幂等补表/补菜单）；结构或种子变更后删除库文件重启重建
 - **文档**：[数据管理](./docs/数据管理.md)
 
 ## API 端点

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text;
 using Application.Extensions;
@@ -174,11 +175,8 @@ using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-    // 确保数据库已创建
+    // 确保数据库已创建（本项目不支持原地升级：结构变更 = 删库后重建）
     dbContext.Database.EnsureCreated();
-
-    // 数据管理日志表：EnsureCreated 只在库不存在时建表，老库需要幂等补表
-    await SeedData.EnsureDataSchemaAsync(dbContext);
 }
 
 // 配置中间件管道
@@ -282,8 +280,6 @@ static class SeedData
         await SeedDataAsync(userManager);
         await SeedMenusAsync(dbContext);
         await NormalizeMenuPathsAsync(dbContext);
-        await RemoveObsoleteMenusAsync(dbContext);
-        await EnsureDataMenusAsync(dbContext);
         await SyncMenuPermissionsAsync(dbContext);
         await SeedEntityMetaAsync(dbContext);
     }
@@ -506,117 +502,14 @@ static class SeedData
     }
 
     /// <summary>
-    /// 已下线的菜单与页面：物理删除（连同历史版本、角色授权引用），不留残余。
-    /// <para>「测试 / 文件上传测试」已下线，前端页面与路由同步移除。</para>
+    /// 读取 [Description]（中文名）。所有特性反射集中在这里，便于将来替换为编译期元数据。
+    /// <para>AOT/裁剪：实体类型来自 EF 模型（<see cref="Type"/> 无法携带 DAM 注解）；
+    /// 正式启用 NativeAOT 前应改为源生成的描述表，届时只改这一个方法。</para>
     /// </summary>
-    static async Task RemoveObsoleteMenusAsync(AppDbContext? dbContext)
-    {
-        if (dbContext == default)
-            return;
-
-        try
-        {
-            var roleMenu = await dbContext.Database.ExecuteSqlRawAsync(
-                "DELETE FROM sys_role_menu WHERE menu_code IN ('TEST','TEST_UPLOAD');");
-            var menus = await dbContext.Database.ExecuteSqlRawAsync(
-                "DELETE FROM sys_menus WHERE code IN ('TEST','TEST_UPLOAD');");
-
-            if (roleMenu + menus > 0)
-                Console.WriteLine($"已清理下线菜单：角色引用 {roleMenu} 条，菜单 {menus} 条");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"清理下线菜单失败（不影响启动）：{ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// 数据管理菜单：SeedMenusAsync 在"库里已有菜单"时直接返回，MenuButtons 只补按钮，
-    /// 所以 MENU 级新菜单必须单独幂等补齐（老库升级用）。
-    /// </summary>
-    static async Task EnsureDataMenusAsync(AppDbContext? dbContext)
-    {
-        if (dbContext == default)
-            return;
-
-        var existingCodes = await dbContext.Set<Menu>().Current()
-            .IgnoreQueryFilters()
-            .Select(m => m.Code)
-            .ToListAsync();
-
-        if (existingCodes.Contains("SYS_DATA_MANAGE"))
-            return;
-
-        var now = DateTime.Now;
-        dbContext.Set<Menu>().Add(new Menu
-        {
-            Code = "SYS_DATA_MANAGE",
-            Name = "数据管理",
-            ParentCode = "SYSTEM",
-            MenuType = Menu.MenuTypeEnum.MENU,
-            Path = "sys/DataManage",
-            Icon = "Coin",
-            Sort = 6,
-            Status = true,
-            Permission = PermissionCodes.Data,
-            CreateTime = now,
-            UpdateTime = now
-        });
-
-        await dbContext.SaveChangesAsync();
-        Console.WriteLine("数据管理菜单已补齐");
-    }
-
-    /// <summary>
-    /// 数据管理执行日志表：<c>EnsureCreated</c> 只在数据库不存在时建表，
-    /// 已有库不会自动加表，这里用幂等 DDL 兜底（与 EF 映射保持一致）。
-    /// </summary>
-    public static async Task EnsureDataSchemaAsync(AppDbContext? dbContext)
-    {
-        if (dbContext == default || !dbContext.Database.IsSqlite())
-            return;
-
-        try
-        {
-            await dbContext.Database.ExecuteSqlRawAsync("""
-                CREATE TABLE IF NOT EXISTS sys_data_query_log (
-                    id INTEGER NOT NULL CONSTRAINT PK_sys_data_query_log PRIMARY KEY AUTOINCREMENT,
-                    code TEXT NULL,
-                    operator_code TEXT NULL,
-                    operator_name TEXT NULL,
-                    sql_text TEXT NULL,
-                    statement_type TEXT NULL,
-                    target_table TEXT NULL,
-                    affected_rows INTEGER NOT NULL DEFAULT 0,
-                    duration_ms INTEGER NOT NULL DEFAULT 0,
-                    success INTEGER NOT NULL DEFAULT 0,
-                    error_message TEXT NULL,
-                    ip_address TEXT NULL,
-                    is_scd2_table INTEGER NOT NULL DEFAULT 0,
-                    create_time TEXT NULL,
-                    update_time TEXT NULL,
-                    deleted INTEGER NOT NULL DEFAULT 0,
-                    create_by_code TEXT NULL,
-                    update_by_code TEXT NULL,
-                    remark TEXT NULL,
-                    uid TEXT NOT NULL,
-                    valid_from TEXT NOT NULL,
-                    valid_to TEXT NULL
-                );
-                """);
-
-            await dbContext.Database.ExecuteSqlRawAsync(
-                "CREATE INDEX IF NOT EXISTS ix_sys_data_query_log_create_time ON sys_data_query_log (create_time);");
-            await dbContext.Database.ExecuteSqlRawAsync(
-                "CREATE INDEX IF NOT EXISTS ix_sys_data_query_log_operator ON sys_data_query_log (operator_code);");
-            await dbContext.Database.ExecuteSqlRawAsync(
-                "CREATE UNIQUE INDEX IF NOT EXISTS ux_sys_data_query_log_uid_open ON sys_data_query_log (uid) WHERE valid_to IS NULL;");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"数据管理日志表初始化失败（不影响启动）：{ex.Message}");
-        }
-    }
+    [UnconditionalSuppressMessage("Trimming", "IL2075",
+        Justification = "DescriptionAttribute 是静态引用类型，实体类型由 EF 模型持有；启用 NativeAOT 前改为编译期元数据。")]
+    static string? GetDescription(MemberInfo? member)
+        => member?.GetCustomAttribute<DescriptionAttribute>()?.Description;
 
     /// <summary>实体元数据同步（反射 EF 模型）</summary>
     static async Task SeedEntityMetaAsync(AppDbContext? dbContext)
@@ -662,8 +555,8 @@ static class SeedData
                     IsLogicDelete = property.Name == "Deleted",
                     // 纯派生字段：当前没有派生规则，固定为 null
                     FillStrategy = null,
-                    EntityDesc = entityType.ClrType.GetCustomAttribute<DescriptionAttribute>()?.Description,
-                    FieldDesc = property.PropertyInfo?.GetCustomAttribute<DescriptionAttribute>()?.Description
+                    EntityDesc = GetDescription(entityType.ClrType),
+                    FieldDesc = GetDescription(property.PropertyInfo)
                 };
 
                 if (!expected.TryAdd((tableName, columnName), meta))

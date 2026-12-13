@@ -15,23 +15,28 @@ namespace Infrastructure.Persistence.Repositories.Data;
 /// SQL 操作台执行器（查询 / 增删改 + 审计）。
 /// <para>固定策略：单语句、UPDATE/DELETE 必须带 WHERE、DDL 拒绝、写前自动备份、超时 30s、行数上限 1000。</para>
 /// <para>写操作与审计日志同一事务提交；失败回滚后补一条失败日志（不掩盖原始错误）。</para>
+/// <para>备份按数据库提供程序分派（<see cref="IDataBackupStrategy"/>）：SQLite 整库 VACUUM INTO，
+/// PostgreSQL 写前快照目标表。</para>
 /// </summary>
 [Scoped(typeof(IDataSqlExecutor))]
 public class SqlConsoleExecutor : IDataSqlExecutor
 {
     private readonly AppDbContext _dbContext;
     private readonly IDbIntrospector _introspector;
+    private readonly IDataBackupStrategy _backupStrategy;
     private readonly IDataQueryLogRepository _logRepository;
     private readonly ILogger<SqlConsoleExecutor> _logger;
 
     public SqlConsoleExecutor(
         AppDbContext dbContext,
         IDbIntrospector introspector,
+        IDataBackupStrategy backupStrategy,
         IDataQueryLogRepository logRepository,
         ILogger<SqlConsoleExecutor> logger)
     {
         _dbContext = dbContext;
         _introspector = introspector;
+        _backupStrategy = backupStrategy;
         _logRepository = logRepository;
         _logger = logger;
     }
@@ -142,8 +147,8 @@ public class SqlConsoleExecutor : IDataSqlExecutor
         bool isScd2,
         CancellationToken cancellationToken)
     {
-        // 备份必须在事务之外执行（VACUUM 不能跑在事务里）
-        var backupFile = await BackupAsync(cancellationToken);
+        // 备份必须在事务之外执行（VACUUM / CREATE TABLE AS 都不应受 DML 事务影响）
+        var backupFile = await _backupStrategy.BackupAsync(analysis.Tables, cancellationToken);
 
         var stopwatch = Stopwatch.StartNew();
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -208,71 +213,6 @@ public class SqlConsoleExecutor : IDataSqlExecutor
         }
     }
 
-    // ==================== 备份 ====================
-
-    private async Task<string?> BackupAsync(CancellationToken cancellationToken)
-    {
-        if (!_dbContext.Database.IsSqlite())
-            return null;
-
-        var connection = _dbContext.Database.GetDbConnection();
-        var dataSource = connection.DataSource;
-        if (string.IsNullOrWhiteSpace(dataSource) || dataSource == ":memory:")
-            return null;
-
-        var databasePath = Path.GetFullPath(dataSource);
-        var directory = Path.Combine(
-            Path.GetDirectoryName(databasePath) ?? Directory.GetCurrentDirectory(),
-            DataAdminConstants.BackupFolderName);
-        Directory.CreateDirectory(directory);
-
-        var fileName = $"{DataAdminConstants.BackupFilePrefix}{DateTime.Now:yyyyMMddHHmmssfff}.db";
-        var filePath = Path.Combine(directory, fileName);
-
-        try
-        {
-            if (connection.State != ConnectionState.Open)
-                await connection.OpenAsync(cancellationToken);
-
-            await using var command = connection.CreateCommand();
-            command.CommandText = "VACUUM INTO $path";
-            command.CommandTimeout = DataAdminConstants.CommandTimeoutSeconds * 2;
-
-            var parameter = command.CreateParameter();
-            parameter.ParameterName = "$path";
-            parameter.Value = filePath;
-            command.Parameters.Add(parameter);
-
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            throw new BusinessException(500, "写操作前自动备份失败，已取消执行：" + ex.Message);
-        }
-
-        CleanupBackups(directory);
-        return fileName;
-    }
-
-    private static void CleanupBackups(string directory)
-    {
-        try
-        {
-            var expired = Directory
-                .GetFiles(directory, DataAdminConstants.BackupFilePrefix + "*.db")
-                .OrderByDescending(File.GetLastWriteTimeUtc)
-                .Skip(DataAdminConstants.MaxBackups)
-                .ToList();
-
-            foreach (var file in expired)
-                File.Delete(file);
-        }
-        catch
-        {
-            // 清理失败不影响主流程
-        }
-    }
-
     // ==================== 辅助 ====================
 
     private async Task<bool> AnyScd2Async(IReadOnlyList<string> tables, CancellationToken cancellationToken)
@@ -288,8 +228,8 @@ public class SqlConsoleExecutor : IDataSqlExecutor
 
     private async Task<DbConnection> OpenAsync(CancellationToken cancellationToken)
     {
-        if (!_dbContext.Database.IsSqlite())
-            throw new BusinessException(400, "数据管理当前仅支持 SQLite 数据库");
+        if (!_dbContext.Database.IsSqlite() && !_dbContext.Database.IsNpgsql())
+            throw new BusinessException(400, "数据管理当前仅支持 SQLite / PostgreSQL 数据库");
 
         var connection = _dbContext.Database.GetDbConnection();
         if (connection.State != ConnectionState.Open)

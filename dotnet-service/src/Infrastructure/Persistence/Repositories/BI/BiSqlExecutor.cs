@@ -14,7 +14,7 @@ namespace Infrastructure.Persistence.Repositories.BI;
 
 /// <summary>BI原生SQL执行器实现（SQLite/关系型）</summary>
 [Scoped(typeof(IBiSqlExecutor))]
-public class BiSqlExecutor : IBiSqlExecutor
+public partial class BiSqlExecutor : IBiSqlExecutor
 {
     private readonly AppDbContext _dbContext;
 
@@ -23,12 +23,15 @@ public class BiSqlExecutor : IBiSqlExecutor
         _dbContext = dbContext;
     }
 
-    private static readonly Regex DangerousPattern = new(
-        @"(?i)(;\s*)?\b(DROP|DELETE|TRUNCATE|ALTER|CREATE|GRANT|REVOKE|EXEC|EXECUTE)\b|(XP_|SP_)|\bUNION\b\s+\bSELECT\b|\bINSERT\s+INTO\b|\bUPDATE\s+\w+\s+SET\b|--\s*$|(/\*.*\*/)",
-        RegexOptions.Compiled);
+    [GeneratedRegex(
+        @"(?i)(;\s*)?\b(DROP|DELETE|TRUNCATE|ALTER|CREATE|GRANT|REVOKE|EXEC|EXECUTE)\b|(XP_|SP_)|\bUNION\b\s+\bSELECT\b|\bINSERT\s+INTO\b|\bUPDATE\s+\w+\s+SET\b|--\s*$|(/\*.*\*/)")]
+    private static partial Regex DangerousPattern();
 
-    private static readonly Regex ParamPattern = new(@"\$\{(\w+)\}|#\{(\w+)\}", RegexOptions.Compiled);
-    private static readonly Regex DateFormatPattern = new(@"#\{(\w+):([^}]+)\}", RegexOptions.Compiled);
+    [GeneratedRegex(@"\$\{(\w+)\}|#\{(\w+)\}")]
+    private static partial Regex ParamPattern();
+
+    [GeneratedRegex(@"#\{(\w+):([^}]+)\}")]
+    private static partial Regex DateFormatPattern();
 
     public async Task<BiQueryResult> ExecuteQueryAsync(string sql, Dictionary<string, object?>? parameters, int? pageNum = null, int? pageSize = null)
     {
@@ -103,7 +106,7 @@ public class BiSqlExecutor : IBiSqlExecutor
         if (string.IsNullOrWhiteSpace(sql))
             return false;
 
-        if (DangerousPattern.IsMatch(sql))
+        if (DangerousPattern().IsMatch(sql))
             return false;
 
         return sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase);
@@ -132,7 +135,7 @@ public class BiSqlExecutor : IBiSqlExecutor
         var result = sql;
 
         // #{name:format}
-        result = DateFormatPattern.Replace(result, match =>
+        result = DateFormatPattern().Replace(result, match =>
         {
             var name = match.Groups[1].Value;
             var format = match.Groups[2].Value;
@@ -142,7 +145,7 @@ public class BiSqlExecutor : IBiSqlExecutor
         });
 
         // ${name} 原样替换；#{name} 按类型转义
-        result = ParamPattern.Replace(result, match =>
+        result = ParamPattern().Replace(result, match =>
         {
             var isDirect = match.Groups[1].Success;
             var name = isDirect ? match.Groups[1].Value : match.Groups[2].Value;

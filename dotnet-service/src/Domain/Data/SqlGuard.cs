@@ -16,7 +16,7 @@ namespace Domain.Data;
 /// </list>
 /// <para>注意：这是"防手滑"的静态检查，不是安全边界；真正的边界是权限码 + 备份 + 审计 + 超时。</para>
 /// </summary>
-public static class SqlGuard
+public static partial class SqlGuard
 {
     private static readonly HashSet<string> BlockedKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -24,12 +24,19 @@ public static class SqlGuard
         "GRANT", "REVOKE", "ANALYZE", "BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "REPLACE"
     };
 
-    private static readonly Regex FirstWord = new(@"^\s*([A-Za-z]+)", RegexOptions.Compiled);
-    private static readonly Regex WhereClause = new(@"\bWHERE\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex DmlInCte = new(@"\b(INSERT|UPDATE|DELETE|REPLACE)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex TableRef = new(
+    [GeneratedRegex(@"^\s*([A-Za-z]+)")]
+    private static partial Regex FirstWord();
+
+    [GeneratedRegex(@"\bWHERE\b", RegexOptions.IgnoreCase)]
+    private static partial Regex WhereClause();
+
+    [GeneratedRegex(@"\b(INSERT|UPDATE|DELETE|REPLACE)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DmlInCte();
+
+    [GeneratedRegex(
         @"\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:""(?<d>[^""]+)""|`(?<b>[^`]+)`|\[(?<s>[^\]]+)\]|(?<p>[A-Za-z_][A-Za-z0-9_$]*))",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase)]
+    private static partial Regex TableRef();
 
     /// <summary>分析 SQL（不执行）</summary>
     public static SqlAnalysis Analyze(string? sql)
@@ -47,13 +54,13 @@ public static class SqlGuard
         if (stripped.Contains(';'))
             return Blocked("一次只能执行一条语句");
 
-        var first = FirstWord.Match(stripped);
+        var first = FirstWord().Match(stripped);
         if (!first.Success)
             return Blocked("无法识别的 SQL 语句");
 
         var keyword = first.Groups[1].Value.ToUpperInvariant();
         var tables = ExtractTables(original);
-        var hasWhere = WhereClause.IsMatch(stripped);
+        var hasWhere = WhereClause().IsMatch(stripped);
 
         if (BlockedKeywords.Contains(keyword))
             return new SqlAnalysis
@@ -74,7 +81,7 @@ public static class SqlGuard
                 HasWhere = hasWhere,
                 Tables = tables
             },
-            "WITH" when DmlInCte.IsMatch(stripped) => new SqlAnalysis
+            "WITH" when DmlInCte().IsMatch(stripped) => new SqlAnalysis
             {
                 Kind = SqlStatementKind.Blocked,
                 PrimaryKeyword = keyword,
@@ -213,7 +220,7 @@ public static class SqlGuard
     private static IReadOnlyList<string> ExtractTables(string sql)
     {
         var names = new List<string>();
-        foreach (Match match in TableRef.Matches(sql))
+        foreach (Match match in TableRef().Matches(sql))
         {
             var name = match.Groups["d"].Success ? match.Groups["d"].Value
                 : match.Groups["b"].Success ? match.Groups["b"].Value

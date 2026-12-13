@@ -2,7 +2,10 @@ using Domain.Data.Models;
 
 namespace Domain.Data;
 
-/// <summary>数据库结构/数据读取（只读，不含任意 SQL）</summary>
+/// <summary>
+/// 数据库结构/数据读取（只读，不含任意 SQL）。
+/// <para>实现按数据库提供程序区分：SQLite（sqlite_master / PRAGMA）、PostgreSQL（information_schema / pg_catalog）。</para>
+/// </summary>
 public interface IDbIntrospector
 {
     /// <summary>表列表（含行数、列数、拉链标记）</summary>

@@ -74,7 +74,7 @@ public static class UserEndpoints
         group.MapPost("", async (UserManageDto.CreateDto request, UserAppService userAppService) =>
         {
             var user = await userAppService.CreateAsync(request);
-            return Result<object>.Success(new { code = user.Code }).ToApiResult();
+            return Result<Dictionary<string, string?>>.Success(new() { ["code"] = user.Code }).ToApiResult();
         });
 
         group.MapPut("", async (UserManageDto.UpdateDto request, UserAppService userAppService) =>
