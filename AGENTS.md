@@ -60,6 +60,11 @@ thinkkit/
 │   ├── vite.config.ts      # base：dev=/static/、prod=./；dev 代理 /api、/files → :5000
 │   └── .env.development / .env.production
 │
+├── dotnet-service/         # 后端服务 (.NET 11，双后端对齐基准)
+│   ├── src/{Domain,Application,Infrastructure,Shared,Presentation}
+│   ├── tests/UnitTest/
+│   └── docs/guides/        # riok-mapperly-usage.md
+│
 ├── java-service/           # 后端服务 (Spring Boot 3 + Java 21)
 │   ├── src/main/java/com/thinkkit/
 │   │   ├── ThinkKitApplication.java
@@ -86,11 +91,6 @@ thinkkit/
 │   ├── wwwroot/static/     # 运行时前端托管目录（gitignore，打包/发布时写入）
 │   ├── docs/guides/        # mapstruct-usage.md
 │   └── pom.xml             # Maven（langchain4j-open-ai / mapstruct / lombok）
-│
-├── dotnet-service/         # 后端服务 (.NET 11，Java 端对齐基准)
-│   ├── src/{Domain,Application,Infrastructure,Shared,Presentation}
-│   ├── tests/UnitTest/
-│   └── docs/guides/        # riok-mapperly-usage.md
 │
 ├── miniprogram/            # 微信小程序（一个子目录 = 一个独立小程序）
 │   └── account/            # 账号助手（独立客户端；对应后端绑定/扫码登录接口已下线）
@@ -129,8 +129,8 @@ cd java-service && mvn spring-boot:run       # http://localhost:8080/api
 
 | 脚本 | 产物 | 说明 |
 |------|------|------|
-| `build-java-vue` | `deploy_out_java/` | jar + `wwwroot/static/` |
 | `build-dotnet-vue` | `deploy_out_dotnet/WebApi/` | win-x64 自包含 exe + `wwwroot/static/`（保留 `wwwroot/files`） |
+| `build-java-vue` | `deploy_out_java/` | jar + `wwwroot/static/` |
 | `build-all` | `deploy_out_all/{java,dotnet}/` | 前端只构建一次，再分别调上面两个脚本 `--no-vue` |
 
 - 两套后端产物结构已对齐：都是 `wwwroot/static`（Java 从 `user.dir` 解析，必须在产物根目录启动）
@@ -140,7 +140,7 @@ cd java-service && mvn spring-boot:run       # http://localhost:8080/api
 
 ## 数据库
 
-> 以下默认值以 Java 端为例；.NET 端使用 SQLite（默认 `app_data/WebApi.db`）或 PostgreSQL，由 `Database:Provider` 切换。
+> 两端默认库：.NET 使用 SQLite（默认 `app_data/WebApi.db`，EF `EnsureCreated` 建表）或 PostgreSQL（`Database:Provider` 切换）；Java 使用 SQLite（`java-service/data/thinkkit.db`，启动执行 `db/init.sql`）。以下细节以 Java 端为例。
 
 - **SQLite 单机部署**：数据文件 `java-service/data/thinkkit.db`（已 gitignore），首次启动自动执行 `db/init.sql` 建**系统表 + 种子**（含完整菜单）
 - **重置数据库**：删除 `java-service/data/thinkkit.db*` 后重启（重建系统表），再按顺序手工执行 `java-service/sql/V*.sql` 补业务表
@@ -483,6 +483,21 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 
 ## 技术栈版本
 
+### 后端（.NET）
+
+| 技术 | 版本 |
+|------|------|
+| .NET | 11（net11.0） |
+| ASP.NET Core / OpenAPI | 11.0.0 |
+| EF Core（SQLite / Npgsql） | 11.0.0 |
+| ASP.NET Identity | 11.0.0 |
+| Microsoft.Extensions.AI | 11.0.1 |
+| Riok.Mapperly | 5.0.0-next.12 |
+| AutoWire | 1.26.0 |
+| PolyType | 1.4.1 |
+| Isopoh.Cryptography.Argon2 | 2.0.0 |
+| Serilog | 11.0.0 / 7.0.0 |
+
 ### 后端（Java）
 
 | 技术 | 版本 |
@@ -504,21 +519,6 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 | Apache POI | 5.2.5 |
 | Hutool JSON | 5.8.30 |
 | Lombok | 最新 |
-
-### 后端（.NET）
-
-| 技术 | 版本 |
-|------|------|
-| .NET | 11（net11.0） |
-| ASP.NET Core / OpenAPI | 11.0.0 |
-| EF Core（SQLite / Npgsql） | 11.0.0 |
-| ASP.NET Identity | 11.0.0 |
-| Microsoft.Extensions.AI | 11.0.1 |
-| Riok.Mapperly | 5.0.0-next.12 |
-| AutoWire | 1.26.0 |
-| PolyType | 1.4.1 |
-| Isopoh.Cryptography.Argon2 | 2.0.0 |
-| Serilog | 11.0.0 / 7.0.0 |
 
 ### 前端
 
@@ -547,18 +547,18 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 - 组件命名 PascalCase，API 封装在 `api/`，类型定义在 `types/`
 - 状态管理 Pinia，可复用逻辑封装为 Composable
 
+### 后端（.NET）
+- Minimal API（无 Controller），按模块 / 页面拆 `Endpoints`
+- EF Core + SCD2 拉链（`Update(old)` + `Add(next)` 关旧开新）
+- 对象映射用 Riok.Mapperly（源生成，AOT 友好），禁止反射式映射
+- 统一返回 `Result<T>` 包装，JWT + ASP.NET Identity
+
 ### 后端（Java）
 - Java 21 新特性（Record, Pattern Matching, Virtual Threads）
 - Lombok 简化代码，MyBatis-Plus ORM
 - RESTful API + 统一返回结果封装 `Result<T>`
 - DTO 数据传输，VO 视图展示
 - **对象映射统一用 MapStruct**（对齐 .NET Riok.Mapperly）：实体自带 `copy()`（`Copyable<T>`），VO 提供 `from()`，DTO 提供 `toEntity()` / `applyTo()`；版本化更新走 `old.copy()` → 改副本 → `scd2.update(old, next)`。禁止 `BeanUtils.copyProperties`。详见 `java-service/docs/guides/mapstruct-usage.md`
-
-### 后端（.NET）
-- Minimal API（无 Controller），按模块 / 页面拆 `Endpoints`
-- EF Core + SCD2 拉链（`Update(old)` + `Add(next)` 关旧开新）
-- 对象映射用 Riok.Mapperly（源生成，AOT 友好），禁止反射式映射
-- 统一返回 `Result<T>` 包装，JWT + ASP.NET Identity
 
 ### 前后端类型对接规范
 

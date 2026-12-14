@@ -14,7 +14,7 @@
 - 文件管理（业务文件 / 个人文件）
 - 公告管理
 - 数据管理（表浏览 + SQL 操作台，含写前自动备份与审计）
-- AI 助手（对话 / 运维 / 模型通道池，Java 与 .NET 双实现）
+- AI 助手（对话 / 运维 / 模型通道池，.NET 与 Java 双实现）
 - SCD2 版本化（关旧开新，可回溯历史）
 
 ## 技术栈
@@ -35,8 +35,8 @@
 ```
 thinkkit/
 ├── vue-app/            # 前端应用 (Vue 3)
-├── java-service/       # 后端服务 (Spring Boot)
 ├── dotnet-service/     # 后端服务 (.NET / ASP.NET Core)
+├── java-service/       # 后端服务 (Spring Boot)
 ├── miniprogram/        # 微信小程序（account/ = 独立子项目）
 ├── docs/               # 项目文档
 ├── deploy_out_java/    # Java 打包输出（构建生成）
@@ -81,8 +81,8 @@ cd java-service && mvn spring-boot:run       # http://localhost:8080/api
 ### 构建部署
 
 ```bash
-build-java-vue.bat      # Java + Vue   → deploy_out_java/（jar + wwwroot/static/）
 build-dotnet-vue.bat    # .NET + Vue   → deploy_out_dotnet/WebApi/
+build-java-vue.bat      # Java + Vue   → deploy_out_java/（jar + wwwroot/static/）
 build-all.bat           # 双后端打包并汇总 → deploy_out_all/{java,dotnet}
 ```
 
