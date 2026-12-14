@@ -9,16 +9,16 @@
 
 ## 项目概述
 
-ThinkKit 是一个企业级全栈 Web 应用程序，采用前后端分离架构，提供完整的组织架构管理、权限控制、多平台登录集成、BI 报表和操作日志功能：
+ThinkKit 是一个企业级全栈 Web 应用：一套 Vue 3 前端 + 两套平行后端（.NET 11 / Java 21）。两套后端实现同一套 API 契约、功能对等，部署时由使用者**任选其一**。
 
 - **前端**：Vue 3 + TypeScript + Vite + Element Plus + Pinia
-- **后端**：Spring Boot 3 + Java 21 + MyBatis-Plus + MyBatis-Plus-Join
-- **数据库**：SQLite 3（单机，文件 `java-service/data/thinkkit.db`）
-- **认证**：JWT (JSON Web Token) + Spring Security + Token 黑名单
-- **BI 报表**：自定义报表配置与数据导出
-- **文档**：SpringDoc OpenAPI (Swagger)
-- **监控**：Spring Boot Actuator
-- **缓存**：Spring Cache + Caffeine
+- **后端 A（.NET，对齐基准）**：.NET 11 + ASP.NET Core Minimal API + EF Core
+- **后端 B（Java）**：Spring Boot 3 + Java 21 + MyBatis-Plus + MyBatis-Plus-Join
+- **数据库**：SQLite 3（默认，单机文件库）；.NET 可选 PostgreSQL
+- **认证**：JWT（.NET：ASP.NET Identity；Java：Spring Security + Token 黑名单）
+- **BI 报表**：自定义报表配置与数据导出（双端）
+- **接口文档**：.NET 内置 OpenAPI；Java SpringDoc OpenAPI (Swagger)
+- **监控 / 缓存（Java 侧）**：Spring Boot Actuator / Spring Cache + Caffeine
 
 ## 项目结构
 
@@ -109,15 +109,20 @@ thinkkit/
 # 前端（dev server，/api 与 /files 默认代理到 .NET :5000）
 cd vue-app && npm install && npm run dev    # http://localhost:5173/static/
 
-# 后端（SQLite，首次启动自动建库 + 灌 admin/123456）
+# 后端（二选一；SQLite，首次启动自动建库 + 灌 admin/123456）
+
+# .NET（前端 dev 的默认代理目标）
+cd dotnet-service && dotnet run --project src/Presentation/WebApi --urls http://localhost:5000
+
+# Java（:8080；本地联调时把 vue-app/vite.config.ts 的 proxy target 改成 http://localhost:8080）
 cd java-service && mvn spring-boot:run       # http://localhost:8080/api
 
 # 前端托管：Java 端从 ${user.dir}/wwwroot/static 读取（/static 与 /static/ 返回注入后的入口页）
-#   本地联调 Java 时，把 vue-app/vite.config.ts 的 proxy target 改成 http://localhost:8080
 #   或先把 dist 拷到 java-service/wwwroot/static
 
 # API 文档
-http://localhost:8080/api/swagger-ui.html
+#   .NET: http://localhost:5000/openapi/v1.json
+#   Java: http://localhost:8080/swagger-ui.html（context-path=/api 时为 /api/swagger-ui.html）
 ```
 
 ### 打包脚本（仓库根目录，`.bat` / `.sh` 同名）
@@ -135,6 +140,8 @@ http://localhost:8080/api/swagger-ui.html
 
 ## 数据库
 
+> 以下默认值以 Java 端为例；.NET 端使用 SQLite（默认 `app_data/WebApi.db`）或 PostgreSQL，由 `Database:Provider` 切换。
+
 - **SQLite 单机部署**：数据文件 `java-service/data/thinkkit.db`（已 gitignore），首次启动自动执行 `db/init.sql` 建**系统表 + 种子**（含完整菜单）
 - **重置数据库**：删除 `java-service/data/thinkkit.db*` 后重启（重建系统表），再按顺序手工执行 `java-service/sql/V*.sql` 补业务表
 - **路径覆盖**：环境变量 `APP_SQLITE_PATH`（生产建议设为 `/app/data/thinkkit.db` 并挂载持久卷）
@@ -143,13 +150,15 @@ http://localhost:8080/api/swagger-ui.html
   - 新建业务模块：`java-service/sql/V{version}__create_{module}_tables.sql`（版本递增，**手工执行**）
 - **限制**：SQLite 单写，仅适合单实例；不支持多实例/高并发写入
 
-**API 服务**：http://localhost:8080/api
+**API 服务**：Java `http://localhost:8080/api` ／ .NET `http://localhost:5000/api`
 
-**API 文档**：http://localhost:8080/swagger-ui.html
+**API 文档**：Java `http://localhost:8080/swagger-ui.html`（`context-path=/api` 时为 `/api/swagger-ui.html`）；.NET `http://localhost:5000/openapi/v1.json`
 
-**Actuator 端点**：http://localhost:8080/api/actuator
+**Actuator 端点（Java）**：http://localhost:8080/api/actuator
 
 ## 核心功能
+
+> 以下按 Java 端实现描述；.NET 端功能对齐（JWT + ASP.NET Identity、EF Core），文件组织不同。
 
 ### 1. 认证与授权
 
@@ -474,7 +483,7 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 
 ## 技术栈版本
 
-### 后端
+### 后端（Java）
 
 | 技术 | 版本 |
 |------|------|
@@ -495,6 +504,21 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 | Apache POI | 5.2.5 |
 | Hutool JSON | 5.8.30 |
 | Lombok | 最新 |
+
+### 后端（.NET）
+
+| 技术 | 版本 |
+|------|------|
+| .NET | 11（net11.0） |
+| ASP.NET Core / OpenAPI | 11.0.0 |
+| EF Core（SQLite / Npgsql） | 11.0.0 |
+| ASP.NET Identity | 11.0.0 |
+| Microsoft.Extensions.AI | 11.0.1 |
+| Riok.Mapperly | 5.0.0-next.12 |
+| AutoWire | 1.26.0 |
+| PolyType | 1.4.1 |
+| Isopoh.Cryptography.Argon2 | 2.0.0 |
+| Serilog | 11.0.0 / 7.0.0 |
 
 ### 前端
 
@@ -523,16 +547,22 @@ Java `java-service/` 已复刻 .NET 的 AI 助手模块，前端 `vue-app` 三�
 - 组件命名 PascalCase，API 封装在 `api/`，类型定义在 `types/`
 - 状态管理 Pinia，可复用逻辑封装为 Composable
 
-### 后端
+### 后端（Java）
 - Java 21 新特性（Record, Pattern Matching, Virtual Threads）
 - Lombok 简化代码，MyBatis-Plus ORM
 - RESTful API + 统一返回结果封装 `Result<T>`
 - DTO 数据传输，VO 视图展示
 - **对象映射统一用 MapStruct**（对齐 .NET Riok.Mapperly）：实体自带 `copy()`（`Copyable<T>`），VO 提供 `from()`，DTO 提供 `toEntity()` / `applyTo()`；版本化更新走 `old.copy()` → 改副本 → `scd2.update(old, next)`。禁止 `BeanUtils.copyProperties`。详见 `java-service/docs/guides/mapstruct-usage.md`
 
+### 后端（.NET）
+- Minimal API（无 Controller），按模块 / 页面拆 `Endpoints`
+- EF Core + SCD2 拉链（`Update(old)` + `Add(next)` 关旧开新）
+- 对象映射用 Riok.Mapperly（源生成，AOT 友好），禁止反射式映射
+- 统一返回 `Result<T>` 包装，JWT + ASP.NET Identity
+
 ### 前后端类型对接规范
 
-**核心原则：前端 TypeScript 类型定义必须与后端 Java Entity/VO/DTO 保持一致**
+**核心原则：前端 TypeScript 类型定义必须与后端实体 / VO / DTO 保持一致（Java、.NET 双端同一契约）**
 
 #### Java → TypeScript 类型映射
 
