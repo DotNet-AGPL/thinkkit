@@ -90,5 +90,28 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<long>, long>
                     .HasFilter("valid_to IS NULL AND deleted = 0");
             }
         }
+
+        // 部分唯一索引过滤器里的 "deleted = 0" 是 SQLite 写法；PostgreSQL 的 deleted 是 BOOLEAN，
+        // 需要改成 "deleted = FALSE"，否则 PG 上 EnsureCreated 会报 boolean = integer。
+        // 各 EntityConfiguration 仍按 SQLite 习惯写 deleted = 0，这里按当前 provider 统一改写。
+        var falseLiteral = Database.IsNpgsql() ? "FALSE" : "0";
+        if (falseLiteral != "0")
+        {
+            foreach (var entityType in builder.Model.GetEntityTypes())
+            {
+                foreach (var index in entityType.GetIndexes())
+                {
+                    var filter = index.GetFilter();
+                    if (!string.IsNullOrEmpty(filter)
+                        && filter.Contains("deleted = 0", StringComparison.OrdinalIgnoreCase))
+                    {
+                        index.SetFilter(filter.Replace(
+                            "deleted = 0",
+                            "deleted = " + falseLiteral,
+                            StringComparison.OrdinalIgnoreCase));
+                    }
+                }
+            }
+        }
     }
 }
