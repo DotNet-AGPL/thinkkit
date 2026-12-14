@@ -87,6 +87,8 @@ spring:
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.thinkkit.entity
+  # Boolean ↔ 0/1（兼容 SQLite / PostgreSQL 的整数布尔列）
+  type-handlers-package: com.thinkkit.common.mybatis
   # 枚举包扫描，支持 YesNoEnum / BillStatusEnum 等共享枚举
   type-enums-package: com.thinkkit.common.enums
   configuration:

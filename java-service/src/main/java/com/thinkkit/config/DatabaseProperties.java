@@ -16,7 +16,9 @@ import org.springframework.stereotype.Component;
  *   provider: SQLite
  * </pre>
  *
- * <p>注意：Java 端当前只支持 SQLite，切换数据库时需同时改 {@code spring.datasource} 与该项。</p>
+ * <p>注意：Java 端支持 SQLite（默认）与 PostgreSQL；切换时需同时改 {@code spring.datasource}
+ * 与该项（PostgreSQL 使用 {@code --spring.profiles.active=pg}，见 {@code application-pg.yml}，
+ * 首次启动执行 {@code db/init-pg.sql}）。</p>
  **/
 @Data
 @Component

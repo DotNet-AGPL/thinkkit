@@ -1,0 +1,28 @@
+# ===========================================
+# PostgreSQL 环境配置
+# 启动：--spring.profiles.active=pg
+# 连接：APP_PG_URL / APP_PG_USERNAME / APP_PG_PASSWORD
+# ===========================================
+
+database:
+  # 与 .NET 的 Database:Provider 对齐（SystemInfo 展示 / 分页方言）
+  provider: Postgres
+
+spring:
+  datasource:
+    dynamic:
+      primary: master
+      strict: false
+      ttl: true
+      datasource:
+        master:
+          url: ${APP_PG_URL:jdbc:postgresql://localhost:5432/thinkkit}
+          driver-class-name: org.postgresql.Driver
+          username: ${APP_PG_USERNAME:postgres}
+          password: ${APP_PG_PASSWORD:postgres}
+          hikari:
+            maximum-pool-size: 10
+            minimum-idle: 2
+            idle-timeout: 600000
+            connection-timeout: 30000
+            max-lifetime: 1800000

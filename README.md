@@ -24,7 +24,7 @@
 | 前端 | Vue 3.5 + TypeScript 5.9 + Vite 7.3 + Element Plus 2.13 + Pinia |
 | 后端 A（.NET） | .NET 11 + ASP.NET Core Minimal API + EF Core |
 | 后端 B（Java） | Spring Boot 3.5 + Java 21 + MyBatis-Plus |
-| 数据库 | SQLite（默认，单机文件库）；.NET 可选 PostgreSQL |
+| 数据库 | SQLite（默认，单机文件库）；.NET / Java 均可选 PostgreSQL |
 | 认证 | JWT（.NET：ASP.NET Identity；Java：Spring Security） |
 | 接口文档 | .NET：ASP.NET OpenAPI；Java：SpringDoc OpenAPI (Swagger) |
 
@@ -74,6 +74,11 @@ Java：
 # SQLite（首次启动自动建库，账号 admin/123456）
 cd java-service && mvn spring-boot:run       # http://localhost:8080/api
 ```
+
+**PostgreSQL（可选）**：
+
+- .NET：`Database:Provider` 设为 `Postgres`，配置 `ConnectionStrings:Postgres`；首次启动由 EF `EnsureCreated` 建表
+- Java：`--spring.profiles.active=pg`，连接信息见 `application-pg.yml`（`APP_PG_URL` / `APP_PG_USERNAME` / `APP_PG_PASSWORD`）；首次启动自动执行 `db/init-pg.sql` 建表 + 种子
 
 **小程序**：
 使用微信开发者工具打开 `miniprogram/account/` 目录

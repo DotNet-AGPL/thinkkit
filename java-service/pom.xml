@@ -91,11 +91,18 @@
             </exclusions>
         </dependency>
 
-        <!-- SQLite JDBC（唯一数据库） -->
+        <!-- SQLite JDBC（默认数据库） -->
         <dependency>
             <groupId>org.xerial</groupId>
             <artifactId>sqlite-jdbc</artifactId>
             <version>3.54.1.0</version>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- PostgreSQL JDBC（database.provider=Postgres 时使用） -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.5</version>
             <scope>runtime</scope>
         </dependency>
 

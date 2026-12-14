@@ -6,19 +6,24 @@ import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerIntercept
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
 /**
  * MyBatis-Plus 配置类
  *
  * <p>配置 MyBatis-Plus 拦截器链，包含：</p>
  * <ol>
  *   <li>SCD2 当前版本过滤 - 拉链表自动追加 valid_to IS NULL</li>
- *   <li>分页器 - 支持分页查询</li>
+ *   <li>分页器 - 按 database.provider 选择 SQLite / PostgreSQL 方言</li>
  * </ol>
  **/
 @Configuration
 @MapperScan({"com.thinkkit.**.mapper"})
 public class MyBatisConfig {
+
+    private final DatabaseProperties databaseProperties;
+
+    public MyBatisConfig(DatabaseProperties databaseProperties) {
+        this.databaseProperties = databaseProperties;
+    }
 
     /**
      * 配置 MyBatis-Plus 拦截器链
@@ -36,8 +41,11 @@ public class MyBatisConfig {
         // 1. SCD2 当前版本过滤（拉链表自动追加 valid_to IS NULL）
         interceptor.addInnerInterceptor(new com.thinkkit.common.scd2.Scd2CurrentVersionInterceptor());
 
-        // 添加分页插件（SQLite 方言）
-        var paginationInterceptor = new PaginationInnerInterceptor(DbType.SQLITE);
+        // 2. 分页插件（方言跟随 database.provider）
+        var dbType = "Postgres".equalsIgnoreCase(databaseProperties.getProvider())
+                ? DbType.POSTGRE_SQL
+                : DbType.SQLITE;
+        var paginationInterceptor = new PaginationInnerInterceptor(dbType);
         // 设置请求的页面大于最大页后操作，true 调回到首页，false 继续请求，默认 false
         paginationInterceptor.setOverflow(false);
         // 设置最大单页限制数量，默认 500 条，-1 不受限制

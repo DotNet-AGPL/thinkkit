@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -68,6 +69,8 @@ public class SqlConsoleExecutor {
      * 执行一条 SQL（校验 → 备份 → 执行 → 审计）。
      */
     public SqlExecution execute(SqlExecuteRequest request) {
+        requireSqlite();
+
         var analysis = SqlGuard.validate(request.sql());
 
         if (analysis.isDml() && !request.allowDml()) {
@@ -84,6 +87,23 @@ public class SqlConsoleExecutor {
         return analysis.isDml()
                 ? executeDml(request, analysis, isScd2)
                 : executeQuery(request, analysis, isScd2);
+    }
+
+    /**
+     * 数据管理模块当前只实现了 SQLite 的自省 / 备份；其它数据库直接给出明确提示，
+     * 避免在 PostgreSQL 等库上执行写操作却没有备份。
+     */
+    private void requireSqlite() {
+        try (var connection = dataSource.getConnection()) {
+            var product = connection.getMetaData().getDatabaseProductName();
+            if (product == null || !product.toLowerCase(Locale.ROOT).contains("sqlite")) {
+                throw new BusinessException(400, "数据管理当前仅支持 SQLite 数据库");
+            }
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new BusinessException(500, "读取数据库类型失败：" + ex.getMessage());
+        }
     }
 
     // ==================== 查询 ====================

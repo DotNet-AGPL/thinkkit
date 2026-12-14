@@ -143,6 +143,10 @@ cd java-service && mvn spring-boot:run       # http://localhost:8080/api
 > 两端默认库：.NET 使用 SQLite（默认 `app_data/WebApi.db`，EF `EnsureCreated` 建表）或 PostgreSQL（`Database:Provider` 切换）；Java 使用 SQLite（`java-service/data/thinkkit.db`，启动执行 `db/init.sql`）。以下细节以 Java 端为例。
 
 - **SQLite 单机部署**：数据文件 `java-service/data/thinkkit.db`（已 gitignore），首次启动自动执行 `db/init.sql` 建**系统表 + 种子**（含完整菜单）
+- **PostgreSQL（两端可选）**：
+  - .NET：`Database:Provider=Postgres` + `ConnectionStrings:Postgres`，EF `EnsureCreated` 建表；部分唯一索引过滤器按 provider 生成（SQLite `deleted = 0` / PG `deleted = FALSE`，见 `AppDbContext.OnModelCreating` 末尾）
+  - Java：`--spring.profiles.active=pg`（见 `application-pg.yml`，`APP_PG_URL` / `APP_PG_USERNAME` / `APP_PG_PASSWORD`），首次启动执行 `db/init-pg.sql`；时间列 `TIMESTAMP`、布尔列 `INTEGER`（0/1，配 `BooleanIntTypeHandler`），分页方言随 `database.provider` 切换
+  - 数据管理模块（Java）目前仅支持 SQLite，PG 环境会返回明确错误
 - **重置数据库**：删除 `java-service/data/thinkkit.db*` 后重启（重建系统表），再按顺序手工执行 `java-service/sql/V*.sql` 补业务表
 - **路径覆盖**：环境变量 `APP_SQLITE_PATH`（生产建议设为 `/app/data/thinkkit.db` 并挂载持久卷）
 - **SQL 基线**：
