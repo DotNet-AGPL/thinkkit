@@ -1,6 +1,8 @@
 # ThinkKit
 
-企业级全栈 Web 应用程序，采用前后端分离架构。
+企业级全栈 Web 应用：一套 Vue 3 前端 + 两套平行后端（.NET 11 / Java 21）。
+
+两套后端实现同一套 API 契约、功能对等，**部署时由使用者自行选择其中一种**；前端通过同一套 `/api` 接口对接，切换后端无需改动前端。
 
 ## 核心功能
 
@@ -17,11 +19,16 @@
 
 ## 技术栈
 
-- **前端**: Vue 3.5 + TypeScript 5.9 + Vite 7.3 + Element Plus 2.13
-- **后端**: Spring Boot 3.5 + Java 21 + MyBatis-Plus 3.5（另有 .NET 11 实现）
-- **数据库**: SQLite（Java/.NET 均为单机文件库）
-- **认证**: JWT + Spring Security
-- **文档**: SpringDoc OpenAPI (Swagger)
+| 层 | 技术 |
+|---|---|
+| 前端 | Vue 3.5 + TypeScript 5.9 + Vite 7.3 + Element Plus 2.13 + Pinia |
+| 后端 A（.NET） | .NET 11 + ASP.NET Core Minimal API + EF Core |
+| 后端 B（Java） | Spring Boot 3.5 + Java 21 + MyBatis-Plus |
+| 数据库 | SQLite（默认，单机文件库）；.NET 可选 PostgreSQL |
+| 认证 | JWT（.NET：ASP.NET Identity；Java：Spring Security） |
+| 接口文档 | .NET：ASP.NET OpenAPI；Java：SpringDoc OpenAPI (Swagger) |
+
+两套后端二选一即可，不需要同时部署。
 
 ## 项目结构
 
@@ -32,13 +39,12 @@ thinkkit/
 ├── dotnet-service/     # 后端服务 (.NET / ASP.NET Core)
 ├── miniprogram/        # 微信小程序（account/ = 独立子项目）
 ├── docs/               # 项目文档
-├── files/              # 上传文件存储
-├── deploy_out_java/    # Java 打包输出
-├── deploy_out_dotnet/  # .NET 打包输出
-├── deploy_out_all/     # 全量打包汇总输出
+├── deploy_out_java/    # Java 打包输出（构建生成）
+├── deploy_out_dotnet/  # .NET 打包输出（构建生成）
+├── deploy_out_all/     # 双后端汇总镜像（build-all 生成）
 ├── build-java-vue.bat  # Java + Vue 打包
 ├── build-dotnet-vue.bat # .NET + Vue 打包
-└── build-all.bat       # 全量打包（前端只构建一次）
+└── build-all.bat       # 双后端分别打包并汇总（前端只构建一次）
 ```
 
 ## 快速开始
@@ -50,7 +56,19 @@ thinkkit/
 cd vue-app && npm install && npm run dev    # http://localhost:5173/static/
 ```
 
-**后端**：
+前端 dev 的 `/api`、`/files` 默认代理到 `http://localhost:5000`（.NET），联调 Java 时把 `vue-app/vite.config.ts` 的 `proxy.target` 改成 `http://localhost:8080`。
+
+**后端（二选一）**：
+
+.NET：
+```bash
+# 环境要求：.NET 11 SDK
+# SQLite（首次启动自动建库，账号 admin/123456）
+cd dotnet-service
+dotnet run --project src/Presentation/WebApi --urls http://localhost:5000
+```
+
+Java：
 ```bash
 # 环境要求：JDK 21+、Maven 3.9+（pom 的 enforcer 与构建脚本都会校验，版本不符直接报错）
 # SQLite（首次启动自动建库，账号 admin/123456）
@@ -65,7 +83,7 @@ cd java-service && mvn spring-boot:run       # http://localhost:8080/api
 ```bash
 build-java-vue.bat      # Java + Vue   → deploy_out_java/（jar + wwwroot/static/）
 build-dotnet-vue.bat    # .NET + Vue   → deploy_out_dotnet/WebApi/
-build-all.bat           # 全量         → deploy_out_all/{java,dotnet}
+build-all.bat           # 双后端打包并汇总 → deploy_out_all/{java,dotnet}
 ```
 
 三个脚本均支持 `--no-vue` 复用已有 `vue-app/dist`（`build-all` 内部即用此参数，前端只构建一次）。
@@ -73,7 +91,8 @@ Linux/macOS 使用同名 `.sh` 脚本。
 
 ## API 文档
 
-http://localhost:8080/swagger-ui.html
+- Java（SpringDoc）：http://localhost:8080/swagger-ui.html（设置 `context-path=/api` 时为 `/api/swagger-ui.html`）
+- .NET（ASP.NET OpenAPI）：http://localhost:5000/openapi/v1.json
 
 ## 微信小程序
 
