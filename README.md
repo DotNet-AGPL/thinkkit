@@ -107,6 +107,12 @@ Linux/macOS 使用同名 `.sh` 脚本。
 
 开发：使用微信开发者工具打开 `miniprogram/account/` 目录
 
+## 交流
+
+扫码加微信（添加时请备注 ThinkKit）：
+
+<img src="docs/images/wechat-xh.png" alt="微信二维码" width="240" />
+
 ## 文档
 
 - [AGENTS.md](AGENTS.md) - 详细项目说明
