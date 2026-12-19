@@ -13,6 +13,11 @@
     <TzDataRuntimeAutoInitTimeZone>Asia/Shanghai</TzDataRuntimeAutoInitTimeZone>
   </PropertyGroup>
 
+  <!-- Native AOT 交叉编译（Windows → linux/win）：仅在启用 PublishAot 时参与还原 -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <PackageReference Include="PublishAotCross.Tools" Version="1.0.3.14" PrivateAssets="all" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Mediator.SourceGenerator" Version="3.0.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
