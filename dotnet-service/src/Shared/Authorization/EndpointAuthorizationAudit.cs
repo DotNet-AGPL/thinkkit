@@ -11,12 +11,15 @@ namespace Shared.Authorization;
 public static class EndpointAuthorizationAudit
 {
     /// <summary>校验端点声明完整性，返回已审计的 /api 端点数量</summary>
-    public static int Verify(IEndpointRouteBuilder app)
+    public static int Verify(IEndpointRouteBuilder app) => Verify(app.DataSources);
+
+    /// <summary>校验端点声明完整性（供集成测试直接传入数据源），返回已审计的 /api 端点数量</summary>
+    public static int Verify(IEnumerable<EndpointDataSource> dataSources)
     {
         var missing = new List<string>();
         var audited = 0;
 
-        foreach (var endpoint in app.DataSources.SelectMany(source => source.Endpoints))
+        foreach (var endpoint in dataSources.SelectMany(source => source.Endpoints))
         {
             if (endpoint is not RouteEndpoint route)
                 continue;

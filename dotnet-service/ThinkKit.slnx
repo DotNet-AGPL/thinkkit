@@ -14,6 +14,7 @@
     <Project Path="src/Presentation/WebApi/WebApi.csproj" />
   </Folder>
   <Folder Name="/test/">
+    <Project Path="tests/IntegrationTest/IntegrationTest.csproj" />
     <Project Path="tests/UnitTest/UnitTest.csproj" />
   </Folder>
 </Solution>

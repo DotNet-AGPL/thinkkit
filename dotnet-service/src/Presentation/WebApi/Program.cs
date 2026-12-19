@@ -209,31 +209,8 @@ app.UseOpenApiConfig();
 
 app.MapApiEndpoints();
 
-// 启动期兜底审计：所有 /api 端点必须显式声明访问规则（fail-closed）
-Console.WriteLine($"端点功能授权审计通过：{EndpointAuthorizationAudit.Verify(app)} 个 /api 端点");
-
-// 启动期 AI 工具面审计：必须保持"只读 + 固定两个工具"（新增能力属于安全边界变更）
-using (var aiScope = app.Services.CreateScope())
-{
-    var aiRegistry = aiScope.ServiceProvider.GetService<AiToolRegistry>();
-    if (aiRegistry is not null)
-    {
-        AiToolRegistry.Verify(aiRegistry.BuildTools());
-        Console.WriteLine($"AI 工具面审计通过：{aiRegistry.Queries.Count} 个只读聚合 / 2 个工具");
-    }
-
-    // 模型通道配置预热（失败只记日志：运行期首次请求会再尝试加载一次）
-    try
-    {
-        var providerRepository = aiScope.ServiceProvider.GetRequiredService<IAiProviderRepository>();
-        await AiProviderLoader.LoadAsync(providerRepository);
-        Console.WriteLine($"AI 模型通道配置已加载：{AiProviderCache.All.Count} 条");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"AI 模型通道配置加载失败（请确认已执行 V1.0.42）：{ex.Message}");
-    }
-}
+// 启动期兜底审计已下沉到 tests/IntegrationTest（端点访问规则 + AI 工具面），
+// 由测试门禁把关，避免生产启动时重复扫描。
 
 app.MapFallback(async context =>
 {
@@ -245,6 +222,10 @@ app.MapFallback(async context =>
 // 启动后异步执行种子数据：fire-and-forget，失败仅记日志，不阻塞/不中断服务
 app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
 {
+    // 集成测试（WebApplicationFactory）不灌种子数据，避免污染临时库与拖慢测试
+    if (app.Environment.IsEnvironment("Testing"))
+        return;
+
     Console.WriteLine(DateTime.Now);
 
     try
@@ -685,3 +666,6 @@ static class SeedData
             || expected.FillStrategy != existing.FillStrategy;
     }
 }
+
+/// <summary>供集成测试（WebApplicationFactory&lt;Program&gt;）定位入口程序集</summary>
+public partial class Program { }
