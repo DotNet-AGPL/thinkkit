@@ -182,12 +182,29 @@ using (var scope = app.Services.CreateScope())
 // 配置中间件管道
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// 多级部署前缀
+// 多级部署前缀（支持 /a/b 这类多级路径）
 var pathBase = appOptions.PathBase ?? string.Empty;
-if (!string.IsNullOrWhiteSpace(pathBase) && pathBase != "/")
+var normalizedBase = string.IsNullOrWhiteSpace(pathBase) || pathBase == "/"
+    ? string.Empty
+    : "/" + pathBase.Trim().Trim('/');
+
+// 前缀根路径（/a/b、/a/b/）→ 前端入口 /a/b/static/
+// 必须在 UsePathBase 之前拦截：剥离前缀后请求只剩 "/"，无法再拼回部署前缀
+if (normalizedBase.Length > 0)
 {
-    if (!pathBase.StartsWith('/')) pathBase = "/" + pathBase;
-    app.UsePathBase(pathBase);
+    app.Use((context, next) =>
+    {
+        if ((HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+            && string.Equals((context.Request.Path.Value ?? "/").TrimEnd('/'), normalizedBase, StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.Redirect($"{normalizedBase}/static/");
+            return Task.CompletedTask;
+        }
+
+        return next(context);
+    });
+
+    app.UsePathBase(normalizedBase);
 }
 
 // 显式 UseRouting：确保路由在 UsePathBase 剥离前缀之后执行
@@ -211,6 +228,11 @@ app.MapApiEndpoints();
 
 // 启动期兜底审计已下沉到 tests/IntegrationTest（端点访问规则 + AI 工具面），
 // 由测试门禁把关，避免生产启动时重复扫描。
+
+// 根路径直达前端：避免"必须知道 /static"才能打开应用（多级前缀下前面已拦截）
+var spaRoot = $"{normalizedBase}/static/";
+app.MapGet("/", () => Results.Redirect(spaRoot, permanent: false)).AllowAnonymous();
+app.MapGet("/index.html", () => Results.Redirect(spaRoot, permanent: false)).AllowAnonymous();
 
 app.MapFallback(async context =>
 {

@@ -1,7 +1,9 @@
 using Application.Ai.Services;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Authorization;
+using System.Net;
 
 namespace IntegrationTest;
 
@@ -9,6 +11,7 @@ namespace IntegrationTest;
 /// 启动期审计（原先在 Program 启动时同步执行，现下沉到这里由测试把关）：
 /// 1) 所有 /api 端点必须显式声明访问规则（fail-closed）
 /// 2) AI 工具面必须只读且固定两个工具
+/// 3) 根路径 / 与多级部署前缀都应直达前端入口
 /// </summary>
 [Collection(ApiCollection.Name)]
 public sealed class StartupAuditTests
@@ -40,5 +43,37 @@ public sealed class StartupAuditTests
         AiToolRegistry.Verify(registry.BuildTools());
 
         Assert.True(registry.Queries.Count >= 1, $"AI 只读聚合仅 {registry.Queries.Count} 个，疑似聚合注册缺失");
+    }
+
+    [Fact]
+    public async Task 根路径应重定向到前端入口()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+        });
+
+        var response = await client.GetAsync("/");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/static/", response.Headers.Location?.ToString());
+    }
+
+    [Fact]
+    public async Task 多级前缀下应重定向到前端入口()
+    {
+        using var factory = new PathBaseHostFactory();
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+        });
+
+        // 带斜杠 /a/b/ 与不带斜杠 /a/b 都应跳转
+        foreach (var path in new[] { "/a/b", "/a/b/" })
+        {
+            var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal("/a/b/static/", response.Headers.Location?.ToString());
+        }
     }
 }
