@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
 
@@ -43,6 +44,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         return index.exists() && index.isReadable() ? index : null;
                     }
                 });
+    }
+
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        // 根路径直达前端：/ 与 /index.html 统一跳到 /static/（Spring 会自动带上 context-path）
+        registry.addRedirectViewController("/", "/static/");
+        registry.addRedirectViewController("/index.html", "/static/");
     }
 
     @Override
